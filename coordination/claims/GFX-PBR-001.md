@@ -1,0 +1,57 @@
+# GFX-PBR-001
+
+- Status: review
+- Agent: Codex
+- Platform: Windows
+- Branch: agent/GFX-PBR-001-labpbr
+- Started: 2026-11-15T19:18:48.3138588Z
+- Depends on: GFX-UNIFY-001
+- Files:
+  - GFX-PBR-001-examples/oot-native/labpbr-pilot/**
+  - logs/gfx-pbr-001/provider-source/oot-native/policroma/Catalog.cpp
+  - logs/gfx-pbr-001/fast3d-src/**
+  - logs/gfx-pbr-001/fast3d-build/**
+  - logs/gfx-pbr-001/fast3d-playable/**
+  - GFX-PBR-001-examples/oot-native/kokiri-distance-haze/**
+  - logs/gfx-pbr-001/fast3d-material-src/**
+  - logs/gfx-pbr-001/fast3d-material-playable/**
+  - logs/gfx-pbr-001/provider-material-source/**
+  - logs/gfx-pbr-001/provider-material-build/**
+  - GFX-PBR-001-examples/oot-native/kokiri-volume-sun/**
+  - logs/gfx-pbr-001/fogre-canopy-source/**
+  - logs/gfx-pbr-001/fast3d-air-src/**
+  - logs/gfx-pbr-001/fast3d-catalog-src/**
+  - logs/gfx-pbr-001/fast3d-build/build_fast3d.py
+  - logs/gfx-pbr-001/fast3d-build/catalog/**
+  - logs/gfx-pbr-001/fast3d-catalog-playable/**
+  - logs/gfx-pbr-001/fast3d-mrt-src/**
+  - logs/gfx-pbr-001/provider-mrt-source/**
+  - logs/gfx-pbr-001/camera-diagnostics/**
+  - logs/gfx-pbr-001/fast3d-build/mrt/**
+  - logs/gfx-pbr-001/fast3d-mrt-playable/**
+  - logs/gfx-pbr-001/fast3d-vegetation-material-src/**
+  - logs/gfx-pbr-001/provider-mrt-build/**
+  - logs/gfx-pbr-001/fast3d-kokiri-combined-src/**
+  - logs/gfx-pbr-001/fast3d-build/kokiri/**
+  - logs/gfx-pbr-001/fast3d-kokiri-final-src/**
+  - logs/gfx-pbr-001/fast3d-build/kokiri-camera/**
+  - logs/gfx-pbr-001/fast3d-kokiri-playable/**
+  - logs/gfx-pbr-001/fast3d-kokiri-input-src/**
+  - logs/gfx-pbr-001/fast3d-build/kokiri-input/**
+  - logs/gfx-pbr-001/fast3d-kokiri-mouse-src/**
+  - logs/gfx-pbr-001/fast3d-build/kokiri-mouse/**
+  - logs/gfx-pbr-001/fast3d-kokiri-beam-src/**
+  - logs/gfx-pbr-001/fast3d-kokiri-beam-tuned-src/**
+  - logs/gfx-pbr-001/fast3d-kokiri-beam-playable/**
+  - logs/gfx-pbr-001/fast3d-kokiri-beam-contrast-src/**
+  - logs/gfx-pbr-001/fast3d-kokiri-beam-shaft-src/**
+  - logs/gfx-pbr-001/fast3d-kokiri-beam-shaft-playable/**
+  - logs/gfx-pbr-001/fast3d-labpbr-relief-src/**
+  - logs/gfx-pbr-001/fast3d-labpbr-relief-playable/**
+  - logs/gfx-pbr-001/fast3d-kokiri-beam-contrast-playable/**
+- Goal:
+  - Dar mais definição à luz do sol na névoa alta de Kokiri e comparar o resultado no mesmo enquadramento e horário.
+  - Aplicar materiais LabPBR locais a mais de um TEXEL0 opaco de Kokiri, incluindo texturas retangulares.
+  - Pilotar um material LabPBR opcional no shaderpack DX11 em Kokiri Forest, com mapas sintéticos e comparação controlada.
+  - Provar o material no draw nativo Fast3D em cópia isolada, sem editar a árvore GFX-UNIFY-001-host sob claim.
+  - Expor os dados de normal e AO ao shaderpack e calibrar bruma de distância em uma variante reversível para Kokiri.

@@ -1831,3 +1831,359 @@ o progresso é registrado em novas seções `UPDATE` com o mesmo identificador.
 - Pendente: conflitos do overlay do NEI desde a F2, decisões do leveled (D2/D7) e do subprojeto 3.
 - Refs: `coordination/handoffs/HOST-SLIM-001.md`, seção "F3 subprojeto 2 - 26/10/2026 - host, leveled e prova em
   jogo".
+
+## [PLN-20261107-0001] FOGREMASTER-001 — névoa rasteira interativa para OoT
+- createdUtc: 2026-11-07T10:52:22Z
+- status: in_progress
+- scope: mod
+- summary: Entregar um protótipo instalável no RC11 com névoa presa à cena, deslocamento por corpos e perturbação pela trajetória da lâmina, com build e evidências isoladas.
+- milestones:
+  1. M1 — Grade de densidade e fluxo em CPU, cápsulas de corpo e varredura do ataque. Validar limites, recuperação e transições.
+  2. M2 — Provider nativo, desenho XLU com teste de profundidade, perfil em uma área do Hyrule Field e pacote .shipmod para o layout 875d1455.
+  3. M3 — Playtest com passagem do Link, ator próximo, golpe no ar, troca de cena e comparação de tempo de quadro.
+  4. M4 — Após validar o protótipo, especificar o passe volumétrico genérico e avaliar GPU, partículas, LOD e reprojeção com base no perfil medido.
+- refs:
+  - coordination/claims/FOGREMASTER-001.md
+  - coordination/handoffs/FOGREMASTER-001.md
+  - link-span-examples: agent/FOGREMASTER-001, oot-native/fogremaster
+  - RC11 host ea5defb177, SDK layout 875d1455
+
+## [PLN-20261107-0001][UPDATE] 2026-11-07T11:10:44Z
+- status: in_progress
+- note: M1 e M2 entregues localmente. Build com SDK portátil do RC11, CTest 1/1, pacote validado e repack com mesmo hash. M3 parcial: provas MCP diurna e noturna com corrida, lâmina sem alvo de dano próximo, OC de outros atores e transição para Kokiri Forest. Falta comparação de tempo de quadro. M4 segue planejada, com ataque de outros atores e projéteis no backlog do mod.
+- refs:
+  - logs/fogremaster-001/proof-day.json
+  - logs/fogremaster-001/proof-night.json
+  - coordination/handoffs/FOGREMASTER-001.md
+
+## [PLN-20261107-0001][UPDATE] 2026-11-07T11:33:28Z
+- status: in_progress
+- note: Retomada: A/B do 0.1.0 em câmera fixa com cadência e CPU do processo. Em 0.2.0, amostrar a lista AT antes do ciclo de colisão, aplicar cilindros, esferas e quads do mundo e conservar a lâmina do Link. Validar explosão e projétil em sessões isoladas. O custo de GPU será uma medição separada.
+- refs:
+  - logs/fogremaster-001/benchmark.py
+  - oot-native/fogremaster
+
+## [PLN-20261107-0001][UPDATE] 2026-11-07T11:40:19Z
+- status: in_progress
+- note: M3: A/B em câmera fixa do 0.1.0 mostrou cadência equivalente, cerca de 50 ms por tick, com mediana de CPU agregada 54,43 ms OFF e 55,99 ms ON. O 0.2.0 foi compilado, empacotado e provado em jogo com esfera da bomba, quad do estilingue e AT inimigo. Pendentes prova de cilindro AT, tempo de apresentação e GPU. M4 tem desenho técnico da primeira fatia D3D11.
+- refs:
+  - docs/plans/fogremaster-001-volumetrico.md
+  - coordination/handoffs/FOGREMASTER-001.md
+  - logs/fogremaster-001/benchmark-010.json
+  - logs/fogremaster-001/proof-020-night.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-07T16:15:35Z
+- status: in_progress
+- note: M4.1 em execução. Worktrees isoladas do host e libultraship sobre o RC11. Inserir marcador depois de mundo e antes de HUD, passe estático D3D11 com SRV de profundidade, modo diagnóstico e timestamps assíncronos. Provar oclusão, HUD e baseline inativo antes de conectar a grade do mod.
+- refs:
+  - docs/plans/fogremaster-001-volumetrico.md
+  - FOGREMASTER-001-host
+  - logs/fogremaster-001
+
+## [PLN-20261107-0001][UPDATE] 2026-11-07T16:45:01Z
+- status: in_progress
+- note: M4.1 validada: build do host experimental, teste D3D11 WARP, volume estático com oclusão no Hyrule Field, HUD, pausa, reentrada e quatro lotes de timestamps GPU. P50 0,1894–0,2150 ms e P95 até 0,2181 ms. FogreMaster 0.2.0 validado no mesmo host pelo caminho em camadas. M4.2 pendente: serviço opcional do host para densidade e altura e upload da grade do mod.
+- refs:
+  - docs/plans/fogremaster-001-volumetrico.md
+  - logs/fogremaster-001/m4-playtest.json
+  - logs/fogremaster-001/m4-playtest-night.json
+  - logs/fogremaster-001/m4-legacy-020-day.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-07T17:04:40Z
+- status: in_progress
+- note: M4.2 em execução. Adicionar serviço opcional versionado de grade de névoa por frame, textura densidade/altura DX11 e fallback em camadas. No mod, tratar giro verdadeiro com um impulso radial por ataque, conservar golpes direcionais e provar em jogo com o SDK do novo host.
+- refs:
+  - docs/plans/fogremaster-001-volumetrico.md
+  - FOGREMASTER-001-host
+  - FOGREMASTER-001/oot-native/fogremaster
+
+## [PLN-20261107-0001][UPDATE] 2026-11-07T17:28:07Z
+- status: in_progress
+- note: M4.2 validada. FogreMaster 0.3.0 tem volume dinâmico D3D11 sem MSAA e fallback em camadas no RC11 padrão. Giro rápido e carregado registraram impulso radial. Provas de AT cobrem cilindro da magia, quad do estilingue, esfera da bomba e ataques de Stalchild. CTest da grade e D3D11 WARP verdes. P95 do passe até 0,5386 ms em 640 × 480 e 1,5555 ms em 1280 × 720 na RTX 3060. M5 detalhada para compute, partículas e estabilidade visual.
+- refs:
+  - coordination/handoffs/FOGREMASTER-001.md
+  - docs/plans/fogremaster-001-volumetrico.md
+  - logs/fogremaster-001/m42-proof-charged-030-day.json
+  - logs/fogremaster-001/m42-proof-quick-030-day.json
+  - logs/fogremaster-001/m42-rc11-fallback-030-day.json
+  - logs/fogremaster-001/m42-720p-030-day.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-07T19:18:12Z
+- status: in_progress
+- note: M5.1 em execução. O SDK V2 recebe impulsos anteriores e posteriores à advecção, associados ao tick de simulação. Duas texturas GPU alternadas alimentam o volume. A primeira versão mantém uma cópia em CPU para fallback e reinício do campo após salto de tick. CTest WARP passou comparando 625 células por tick, com 63 avanços e 63 repetições sem novo dispatch.
+- refs:
+  - docs/plans/fogremaster-001-volumetrico.md
+  - logs/fogremaster-001/m4-shader-test/flow.cpp
+  - FOGREMASTER-001-host
+
+## [PLN-20261107-0001][UPDATE] 2026-11-07T19:32:13Z
+- status: in_progress
+- note: M5.1–M5.3 validadas. FogreMaster 0.5.0 desenha o resultado da simulação 2.5D na GPU com 96 partículas advectadas pelo campo. Reuso de ticks e reinício na reentrada confirmados. Testes da grade e WARP verdes. Na RTX 3060 a 720p, a etapa de partículas ficou até 0,0881 ms no P95. M5.4 de LOD e reprojeção continua pendente.
+- refs:
+  - coordination/handoffs/FOGREMASTER-001.md
+  - logs/fogremaster-001/m51-gpu60-charged-040-day.json
+  - logs/fogremaster-001/m53-particles-050-day.json
+  - logs/fogremaster-001/m53-without-particles-040-day.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-07T19:50:29Z
+- status: in_progress
+- note: M5.4 em prova. O raymarch opera em meia largura e altura e recompõe a névoa por profundidade. O histórico usa um ponto do volume projetado na câmera anterior e descarta amostras incompatíveis. WARP passou com oclusor e abertura de um pixel, deslocamento de câmera e queda abrupta de densidade. As três variantes serão medidas em 1080p interno no mesmo exe.
+- refs:
+  - docs/plans/fogremaster-001-volumetrico.md
+  - logs/fogremaster-001/m4-shader-test/main.cpp
+
+## [PLN-20261107-0001][UPDATE] 2026-11-07T21:26:59Z
+- status: in_progress
+- note: M5.4 validada no DX11 sem MSAA. O modo espacial é padrão pelo melhor P95 a 1080p. O modo temporal reusa a textura reduzida em ticks repetidos, teve menor P50 e teve resets confirmados em corte, resize, pausa e reentrada. O executável final passou no giro rápido e na reentrada a 720p. Compatibilidade volumétrica com MSAA e backends adicionais permanece pendente.
+- refs:
+  - coordination/handoffs/FOGREMASTER-001.md
+  - logs/fogremaster-001/m54-cache-1080-mode2-050-day.json
+  - logs/fogremaster-001/m54-default-720-050-day.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-07T21:46:37Z
+- status: in_progress
+- note: M6.1 em prova. D3D11 usa a profundidade de cada amostra ao compor o volume no framebuffer MSAA. O LOD produz a textura reduzida com profundidade conservadora e recompõe as amostras no alvo original. WARP passou em 2×, 4× e 8× na resolução cheia e no LOD. Falta confirmar o framebuffer e medir o custo em jogo.
+- refs:
+  - docs/plans/fogremaster-001-volumetrico.md
+  - logs/fogremaster-001/m4-shader-test/main.cpp
+
+## [PLN-20261107-0001][UPDATE] 2026-11-07T22:02:36Z
+- status: in_progress
+- note: M6.1 validada com MSAA 2× e 4× em hardware, incluindo LOD temporal em 4×. A 0.6.0 reforça espada, giro e volumes AT. No mesmo golpe comum em jogo, a GPU registrou quatro células abaixo de meia densidade na 0.5.0 e 16 na 0.6.0. Depois da força extra da espada, 20 células sem força local ainda perderam densidade em um tick. A instalação final passou em 4× com o diagnóstico desligado. Outros backends seguem pendentes.
+- refs:
+  - coordination/handoffs/FOGREMASTER-001.md
+  - logs/fogremaster-001/m6-sword-reference-050-day.json
+  - logs/fogremaster-001/m6-sword-strong-060-day.json
+  - logs/fogremaster-001/m6-default-060-060-day.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-08T01:25:01Z
+- status: in_progress
+- note: M6.2, M6.3 e M6.4 validadas no Windows com o FogreMaster 0.8.1. Espada, giro, estilingue, bomba e Fogo de Din passaram em jogo. A grade acompanha Link, preserva o trecho em comum e amostra paredes, água e o piso ativo no Hyrule Field, em Kakariko Village e no Lake Hylia. O volume passou em DirectX 11 e OpenGL com MSAA 4×. O RC11 padrão passou com as camadas do fallback. A pasta Windows está pronta para revisão com SDK e símbolos conferidos. M6.5 depende de macOS com GPU Apple. M6.6 aguarda integração ao host principal e publicação.
+- refs:
+  - coordination/handoffs/FOGREMASTER-001.md
+  - logs/fogremaster-001/m64-terrain-final-081-day.json
+  - logs/fogremaster-001/m64-deck-ladder-081-day.json
+  - logs/fogremaster-001/m64-playable-081-result.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-08T02:01:19Z
+- status: in_progress
+- note: M6.7 validada com o FogreMaster 0.9.0. O painel no jogo aplicou as preferências, restaurou os padrões e manteve as escolhas entre sessões. A instalação Windows com os padrões passou com compute e partículas. O passe Metal e a configuração do provider macOS estão em código com ativação experimental. M6.5 aguarda build e playtest macOS. A ordem dos serviços do SDK foi preservada e os testes de engine e mod independente passaram. M6.6 aguarda integração e publicação.
+- refs:
+  - coordination/handoffs/FOGREMASTER-001.md
+  - logs/fogremaster-001/m66-menu-persistence-090-day.json
+  - logs/fogremaster-001/m66-playable-090-result.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-08T12:49:00Z
+- status: in_progress
+- note: M7 validada no Windows com a 0.10.0. O transporte acumula névoa na borda dos golpes e o giro aplica impulso tangencial. No mesmo executável, a área abaixo de meia densidade passou de 77 para 99 células no pico e de 4 para 91 após o giro. A espada, o giro, o estilingue, a bomba, o Fogo de Din, a pausa e a reentrada passaram. O SDK, o pacote e o log da instalação foram conferidos. O fluxo é 2,5D e o DirectX 11 desenha filamentos e variação de espessura. M6.5 e M6.6 seguem pendentes.
+- refs:
+  - coordination/handoffs/FOGREMASTER-001.md
+  - logs/fogremaster-001/m72-reference-final-090-day.json
+  - logs/fogremaster-001/m72-vortices-final-0100-day.json
+  - logs/fogremaster-001/m72-opengl-final-0100-day.json
+  - logs/fogremaster-001/m72-playable-0100-result.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-08T13:23:00Z
+- status: in_progress
+- note: M7.4 validada com a 0.11.0. O golpe aplica pressão gradual e o fluxo carrega a névoa para fora da hitbox. O controle no jogo oferece 150 a 1.000 ms, com padrão de 450 ms. O ajuste persistiu após reiniciar. Kokiri Forest, Lost Woods, sala das tochas e corredor do Shadow Temple passaram em DirectX 11. A pasta jogável passou com a auditoria desligada e os valores padrão.
+- refs:
+  - coordination/handoffs/FOGREMASTER-001.md
+  - logs/fogremaster-001/m76-push-slow-0110-day.json
+  - logs/fogremaster-001/m76-push-playable-0110-day.json
+  - logs/fogremaster-001/m76-playable-0110-result.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-08T13:44:18Z
+- status: in_progress
+- note: A 0.11.1 ampliou a grade de Kokiri para alcançar o caminho e o lago e passou a amostrar a superfície da água. A comparação de câmera fixa confirmou a cobertura das plataformas e da margem. Espada, giro e reentrada passaram com a grade ampliada. CTest da grade 1/1, WARP 3/3 e validação da pasta jogável aprovados.
+- refs:
+  - coordination/handoffs/FOGREMASTER-001.md
+  - logs/fogremaster-001/m77-playable-0111-result.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-08T15:03:40Z
+- status: in_progress
+- note: M7.5 validada em Kokiri com a câmera configurada a 60 FPS. O volume usa as matrizes interpoladas do cenário e aumenta a amostragem nos raios longos da grade larga. O teste incluiu órbita e inclinação com Link parado, Lost Woods e Shadow Temple. WARP 3/3 e pasta jogável aprovados.
+- refs:
+  - coordination/handoffs/FOGREMASTER-001.md
+  - logs/fogremaster-001/m78-camera-playable-result.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-08T15:22:32Z
+- status: in_progress
+- note: A M7.5 recebeu um perfil vertical contínuo e amostragem uniforme nas bordas da névoa larga de Kokiri. As faixas perto da ponte foram comparadas durante órbita e inclinação com Link parado. WARP 3/3 e pasta jogável aprovados. A prova de rotação usou o analógico.
+- refs:
+  - coordination/handoffs/FOGREMASTER-001.md
+  - logs/fogremaster-001/m79-fog-waves-playable-result.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-08T16:17:42Z
+- status: in_progress
+- note: A M7.5 passou a calcular a névoa de cada superfície em separado quando há um desnível grande. A comparação na escada de Kokiri confirmou a retirada das rampas artificiais. WARP 3/3, transições e pasta jogável aprovados.
+- refs:
+  - coordination/handoffs/FOGREMASTER-001.md
+  - logs/fogremaster-001/m80-fog-supports-playable-result.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-08T17:07:16Z
+- status: in_progress
+- note: M7.6 validada no percurso central de Kokiri com a 0.12.0. A referência fixa de terreno eliminou as reinicializações durante a subida e a volta. A densidade entra gradualmente, a borda tem transição mais larga e o detalhe do volume diminui com a distância. O foco de validação permanece no DirectX 11 para Windows.
+- refs:
+  - coordination/handoffs/FOGREMASTER-001.md
+  - logs/fogremaster-001/m81-fog-seamless-playable-result.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-08T17:45:06Z
+- status: in_progress
+- note: A M7.7 baixou o maior P95 do percurso de Kokiri de 6,86 para 6,11 ms. A M8 passou em DirectX 11 com dois níveis de densidade, ajuste de elevação e playtest de espada, giro, projétil, bomba e Fogo de Din. A M9 suavizou o topo do volume na sala das tochas. A M10 passou no teste de partículas e aguarda a prova de deslocamento em jogo.
+- refs:
+  - coordination/handoffs/FOGREMASTER-001.md
+  - logs/fogremaster-001/m8-vertical-playable-result.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-08T18:50:27Z
+- status: in_progress
+- note: A M10 preservou partículas no deslocamento em Lost Woods. M11 e M12 interpolaram o campo e ligaram a cor da névoa às luzes do jogo. A M13 baixou a mediana da recomposição de 2,41 para 1,87 ms em duas passagens pareadas. A M14 preservou o rastro em movimento e zerou a força em repouso. M15 e M16 suavizaram a altura e separaram chão e plataformas em Kokiri. A M18 registrou elevação na plataforma em jogo. A M19 e o cache de faces estão em validação.
+- refs:
+  - coordination/handoffs/FOGREMASTER-001.md
+  - logs/fogremaster-001/m16-stacked-playable-result.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-08T20:04:42Z
+- status: in_progress
+- note: M19 a M23 passaram no DirectX 11 com recorte de elevação sob plataformas, amostragem contínua, força variável ao longo da lâmina, atmosfera distante e elevação em compute. M24 e M25 passaram em três cenas com detalhe de mundo e transição de LOD nas bordas. A 0.23.0 passou com campo CPU e GPU, mantendo iluminação, apoios e partículas. A troca de fonte no mesmo percurso e a interpolação de opacidade seguem em validação.
+- refs:
+  - coordination/handoffs/FOGREMASTER-001.md
+  - logs/fogremaster-001/m23-gpu-vertical-playable-result.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-08T21:24:00Z
+- status: in_progress
+- note: M27 passou no painel real com opacidade interpolada e troca entre CPU e GPU conservando partículas. M28 a M31 melhoraram o topo, a força vertical dos colisores, a amostragem das salas menores e a transição entre apoios. A 0.25.0 passou com SDK portátil, WARP e 103 voltas em 42 minutos no DirectX 11. O controle com a névoa desativada e a comparação visual M33 seguem em validação.
+- refs:
+  - coordination/handoffs/FOGREMASTER-001.md
+  - logs/fogremaster-001/m31-terrain-blend-playable-result.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-09T09:48:56Z
+- status: in_progress
+- note: FogreMaster 0.25.0 jogável no DirectX 11 com M33, SDK portátil, matriz MSAA 2× a 8× e prova comparada do giro a 450 e 1.000 ms. O controle longo completou 94 voltas. A M34 mediu VRAM dedicada estável em 15 voltas por modo com qualidade espacial fixa no executável final. A pasta jogável voltou à configuração de jogo. Restam a prova física com mouse e a origem da diferença de memória no teste longo com alternância de qualidade.
+- refs:
+  - coordination/handoffs/FOGREMASTER-001.md
+  - logs/fogremaster-001/m34-final-playable-result.json
+
+## [PLN-20261107-0001][UPDATE] 2026-11-09T15:09:02Z
+- status: in_progress
+- note: M35 planejada. A referência é o FogreMaster 0.25.0. O plano cobre a prova física com mouse, o teste controlado de memória, luz direcional com sombras no volume em Kokiri, acabamento da bruma, custo e regressão no Windows, qualificação de OpenGL e Metal, integração e publicação.
+- refs:
+  - docs/plans/fogremaster-001-volumetrico.md#m35--iluminação-volumétrica-em-kokiri-e-validação-para-entrega
+  - coordination/handoffs/FOGREMASTER-001.md
+
+## [PLN-20261111-0001] GFX-UNIFY-001 — fila de implementação e validação
+- createdUtc: 2026-11-11T12:55:16Z
+- status: planned
+- scope: mixed
+- summary: Retomar a integração OoT/D3D11 por prioridade, dependências e evidência de aceite.
+- milestones:
+  1. P0 · M01 — Build limpo e CTest para estabelecer referência reproduzível.
+  2. P0 · M02 — Compor a névoa antes do tonemap para corrigir o visual noturno.
+  3. P1 · M03 — Medir custo e estabilidade do conjunto em jogo.
+  4. P1 · M04 — Validar feixes entre copas, cacos na água e gorro nas poses pendentes.
+  5. P1 · M05 — Consumir o fluxo da água e provar corrente interativa.
+  6. P2 · M06 — Comparar solvers de névoa e provar oclusão de luz local.
+  7. P2 · M07 — Pilotar materiais PBR e mapas de normal.
+  8. P3 · M08 — Provar o caminho GLSL para Iris.
+  9. P3 · M09 — Unificar perfis gráficos e delimitar expansão de mundo.
+- refs:
+  - docs/plans/gfx-unify-001-milestones.md
+  - coordination/claims/GFX-UNIFY-001.md
+  - coordination/handoffs/GFX-UNIFY-001.md
+
+## [PLN-20261111-0001][UPDATE] 2026-11-11T13:13:24Z
+- status: planned
+- note: A comparação do KokiriUnboundFull com as opções do Complementary acrescentou quatro marcos P3. M07 explicita emissão por textura e paralaxe. M08 reutiliza a prova de GLSL no grafo Link-Span e define o aceite do ZIP original em um perfil delimitado. A retomada segue em M01.
+- milestones:
+  10. P3 · M10 — Nuvens, sombras de nuvens e céu dinâmico.
+  11. P3 · M11 — TAA com reprojeção e rejeição de histórico.
+  12. P3 · M12 — Deslocamento da malha de água.
+  13. P3 · M13 — Efeitos opcionais de câmera.
+- refs:
+  - docs/plans/gfx-unify-001-milestones.md
+  - coordination/handoffs/GFX-UNIFY-001.md
+
+
+## [PLN-20261111-0001][UPDATE] 2026-11-15T19:18:22Z
+- status: in_progress
+- note: Ordem definida pelo mantenedor em 15/11/2026. Começar pelo material PBR e mapas LabPBR da frente 6, depois bruma de profundidade, feixes de sol e névoa rasteira em Kokiri.
+- milestones:
+  - M07.1 · Pilotar um material LabPBR no DX11, com recorte de uma superfície de Kokiri e preservação do restante da cena.
+  - M07.2 · Validar decodificação, iluminação GGX e aplicação em jogo com comparação visual controlada.
+  - M07.3 · Aferir o vínculo por textura do Fast3D e o caminho Iris/gbuffers para generalizar o suporte.
+  - M35.3 → M35.2 → acabamento da névoa baixa · Executar após o piloto de materiais conforme a sequência do mantenedor.
+- refs:
+  - coordination/claims/GFX-PBR-001.md
+  - docs/plans/gfx-unify-001-milestones.md
+  - docs/plans/fogremaster-001-volumetrico.md
+
+
+## [PLN-20261111-0001][UPDATE] 2026-11-15T19:39:31Z
+- status: in_progress
+- note: GFX-PBR-001 passou como piloto LabPBR em Kokiri no DX11. Perfis material, normal plana e controle, duas iluminações e regressão do catálogo nativo v2/v3 verificados. M07.3 segue aberto para associação por textura e generalização. A ordem seguinte é M35.3, M35.2 e acabamento da névoa rasteira.
+- refs:
+  - coordination/handoffs/GFX-PBR-001.md
+  - logs/gfx-pbr-001/evidence/
+
+
+## [PLN-20261111-0001][UPDATE] 2026-11-16T09:58:22Z
+- status: in_progress
+- note: M07.3 continua com prova em superfície original de Kokiri. Extrair localmente o draw opaco e os UVs do tile 0 de spot04_sceneTex_010618, preservar a cor produzida pelo combiner de dois tiles e usar mapas de material no shaderpack atual. O vínculo do renderizador por draw continua como etapa de generalização.
+- refs:
+  - coordination/handoffs/GFX-PBR-001.md
+  - GFX-PBR-001-examples/oot-native/labpbr-pilot/
+
+
+## [PLN-20261111-0001][UPDATE] 2026-11-16T10:12:30Z
+- status: in_progress
+- note: M07.3 registrou a primeira prova com UVs originais em quatro triângulos do piso de Kokiri. O shaderpack preservou o combiner de dois tiles e foi validado em DX11/MSAA 4× com controle sem material. A integração por draw no Fast3D e os gbuffers do Iris continuam pendentes.
+- refs:
+  - coordination/handoffs/GFX-PBR-001.md
+  - GFX-PBR-001-examples/oot-native/labpbr-pilot/package_kokiri_floor.py
+
+
+## [PLN-20261111-0001][UPDATE] 2026-11-16T10:35:29Z
+- status: in_progress
+- note: M07.3 passou para a prova nativa por textura no Fast3D. O protótipo usa overlay em logs/gfx-pbr-001/fast3d-src, CVar experimental off por padrão e relink isolado do host. A árvore GFX-UNIFY-001-host segue no claim compartilhado.
+- refs:
+  - coordination/claims/GFX-PBR-001.md
+  - coordination/handoffs/GFX-PBR-001.md
+
+
+## [PLN-20261111-0001][UPDATE] 2026-11-16T15:24:08Z
+- status: in_progress
+- note: M07.3 demonstrou material LabPBR no draw Fast3D e uma entrada experimental de normal/AO no shaderpack DX11. Prova a 1×, fallback a 4× e encerramento do host corrigido verificados. A generalização e o contrato Iris seguem em aberto. Avaliação de bruma cinza de Kokiri iniciou em pack irmão.
+- refs:
+  - coordination/handoffs/GFX-PBR-001.md
+
+
+## [PLN-20261111-0001][UPDATE] 2026-11-16T15:44:37Z
+- status: in_progress
+- note: Bruma cinza validada em dois ângulos. Prova de luz volumétrica recebeu mapa de geometria em Kokiri e distinguiu os três modos de oclusão. A camada elevada por suportes empilhados ainda mostra faixas e permanece opt-in desligada. Pendem o perfil vertical dos feixes e a generalização dos materiais.
+- refs:
+  - coordination/handoffs/GFX-PBR-001.md
+
+
+## [PLN-20261111-0001][UPDATE] 2026-11-16T20:28:42Z
+- status: in_progress
+- note: A camada alta opcional de Kokiri passou ao perfil vertical contínuo. DX11/MSAA 4× confirmou redução de faixas, aumento controlado da densidade e resposta da luz ao ângulo e à oclusão. A composição artística dos feixes e os materiais gerais permanecem abertos.
+- refs:
+  - coordination/handoffs/GFX-PBR-001.md
+
+
+## [PLN-20261111-0001][UPDATE] 2026-11-16T20:41:09Z
+- status: in_progress
+- note: A captura do usuário revelou saturação branca e regiões esmagadas em preto no caminho LabPBR nativo com sol abaixo de meia altura. O A/B isolou a soma GGX sobre o combiner. A correção limita o contraste relativo da resposta e foi validada em Kokiri, DX11/MSAA 4×.
+- refs:
+  - coordination/handoffs/GFX-PBR-001.md
+
+
+## [PLN-20261111-0001][UPDATE] 2026-11-16T21:38:02Z
+- status: in_progress
+- note: Piloto nativo de Kokiri ganhou mapas determinísticos de normal e superfície seca derivados do TEXEL0 local. Validação DX11 em 4× e leitura das normais do material via shaderpack em 1× passaram. A generalização dos materiais continua aberta.
+- refs:
+  - coordination/handoffs/GFX-PBR-001.md
+
+## [PLN-20261111-0001][UPDATE] 2026-11-17T08:41:58Z
+- status: in_progress
+- note: Candidato Windows de Kokiri validado em DX11/MSAA 4× com quatro materiais LabPBR, MRT lido no pós-processamento Iris, bruma cinza, névoa volumétrica solar e câmera de voo F8. A meia resolução reduziu o volume de 6,98 ms para 3,26 ms no enquadramento controlado. A integração de fonte no host principal e a geometria Iris continuam em revisão.
+- refs:
+  - coordination/handoffs/GFX-PBR-001.md
