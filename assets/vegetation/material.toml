@@ -1,0 +1,17 @@
+name = "linkspan_field_vertex_palette"
+origin = "original-in-repository"
+runtime_path = "vertex-color"
+source_atlases = ["grass-atlas.svg", "flower-atlas.svg"]
+alpha_mode = "opaque"
+double_sided = true
+
+grass_root = [
+  "#4a642b", "#566d30", "#5d6c30", "#435f2d"
+]
+grass_tip = [
+  "#8ba74b", "#9aaf52", "#aaad57", "#7a9c49"
+]
+flower_petals = [
+  "#ebd078", "#dcaeb8", "#b3bddd", "#ede5cc"
+]
+flower_center = "#dfb441"

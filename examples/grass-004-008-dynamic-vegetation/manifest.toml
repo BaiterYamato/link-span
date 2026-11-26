@@ -1,0 +1,11 @@
+id = "linkspan.hyrule_field_dynamic_vegetation"
+name = "Hyrule Field Dynamic Vegetation"
+version = "0.9.12"
+api = ">=0.5.0 <0.6.0"
+entrypoint = "main.lua"
+games = ["oot"]
+description = "Vegetação de Hyrule Field com gramado mais denso, sombras de contato, vento e dobra interativa."
+
+[provider]
+abi_version = "1.2"
+win64 = "provider/linkspan_grass_phase_v.dll"

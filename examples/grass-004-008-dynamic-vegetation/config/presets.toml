@@ -1,0 +1,29 @@
+default = "high"
+
+[low]
+plants_per_chunk = 40
+active_radius = 1
+draw_distance = 1120
+coverage_radius = 4
+coverage_plants_per_cell = 14
+
+[medium]
+plants_per_chunk = 80
+active_radius = 2
+draw_distance = 1920
+coverage_radius = 6
+coverage_plants_per_cell = 24
+
+[high]
+plants_per_chunk = 144
+active_radius = 2
+draw_distance = 2880
+coverage_radius = 8
+coverage_plants_per_cell = 36
+
+[ultra]
+plants_per_chunk = 168
+active_radius = 2
+draw_distance = 3520
+coverage_radius = 10
+coverage_plants_per_cell = 40

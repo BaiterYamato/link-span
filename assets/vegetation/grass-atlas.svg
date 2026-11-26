@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>Link-Span original grass source atlas</title>
+  <rect width="256" height="256" fill="none"/>
+  <g fill="#5fa63d">
+    <path d="M18 246C24 166 42 89 68 18c7 92-2 165-20 228z"/>
+    <path d="M58 246c13-91 42-156 77-205-9 92-27 160-48 205z" fill="#71b54b"/>
+    <path d="M113 246c5-103 25-172 57-221 1 95-7 166-30 221z" fill="#4f9237"/>
+    <path d="M158 246c19-87 48-145 83-181-12 77-30 137-55 181z" fill="#7abd51"/>
+  </g>
+</svg>
