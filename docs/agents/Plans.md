@@ -2187,3 +2187,31 @@ o progresso é registrado em novas seções `UPDATE` com o mesmo identificador.
 - note: Candidato Windows de Kokiri validado em DX11/MSAA 4× com quatro materiais LabPBR, MRT lido no pós-processamento Iris, bruma cinza, névoa volumétrica solar e câmera de voo F8. A meia resolução reduziu o volume de 6,98 ms para 3,26 ms no enquadramento controlado. A integração de fonte no host principal e a geometria Iris continuam em revisão.
 - refs:
   - coordination/handoffs/GFX-PBR-001.md
+
+## UPDATE GFX-UNIFY-001 — 2026-11-27 noite: ciclo de polimento da névoa M02 fechado (claim released)
+
+- **Status:** released.
+- **Branch:** agent/GFX-UNIFY-001-host. Submódulo em `agent/GFX-UNIFY-001`, mod em `agent/FOGREMASTER-001`.
+- **Feito:**
+  - Flicker corrigido (`f9da6d9`).
+  - Placas e dentes do barranco corrigidos no shader (`3599f853`, gitlink `ef79836f3`).
+  - A névoa escurece à noite pela luz direcional da cena (`adc4a53`, CVar `FogreNight`).
+  - WIP do Antigravity incluído: sliders de altura, velocidade e dispersão; camada mais rasa; ciclo do flow 120/240.
+  - LeakProbe retirado do host e arquivado em `logs/gfx-unify-001/diagnostics-archive-20261127/`.
+  - Faixa da r2_14 e dentes da r2_02 conferidos em jogo.
+  - Push das três branches autorizado pelo mantenedor (fast-forward). Coordenação só em commit local.
+- **Descartado com evidência:**
+  - Desfoque da máscara fina contra os dentes do pé da parede: piora.
+  - Névoa rala sobre a água: +2 a +3 níveis de brilho em 100%.
+- **Validação:**
+  - `fog_field`, `fog_stable`, `follow_hysteresis` e `colortest` passaram. O `fog_color` não roda pelo ctest porque o
+    antivírus trava o exe.
+  - Playtest MCP no `M02-Fog-Polish-Test` (soh.exe `71376F83`, pacote F9CCAF43), sessões `logs/playtest/20261127-*`.
+- **Falta:**
+  - Dentes fracos no pé das paredes oblíquas: pede raycast de piso por célula fina.
+  - Arraste dos sliders na interface: teste manual.
+  - `fog_color` no ctest.
+  - PR das três branches.
+  - Diffs do Codex C3–C6.
+  - Marcos M02b e M03–M13.
+- **Refs:** `coordination/handoffs/GFX-UNIFY-001.md` (topo), `docs/plans/gfx-unify-001-milestones.md`.

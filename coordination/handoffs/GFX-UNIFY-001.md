@@ -15,11 +15,113 @@ pendências históricas já está na versão 0.9.6.
 
 ## Estado
 
+released em 27/11/2026, noite. Ciclo de polimento da névoa do M02 fechado por Claude. Os trabalhos do Antigravity e do Claude
+estão commitados; não ficou código sem commit nas worktrees da tarefa, só as pastas `.serena/`, que ficam de fora.
+Branch: agent/GFX-UNIFY-001-host (host; a libultraship do submódulo está em `agent/GFX-UNIFY-001`, o mod em
+`agent/FOGREMASTER-001` e esta coordenação em `agent/FOGREMASTER-001-plan`).
+
+## Resultado
+
+- Playtest da névoa contra os 4 pontos (27/11): o flicker foi corrigido em `f9da6d9`.
+  - Placas e dentes nas bordas de barranco: caminho compacto do shader com divisão, `CliffSplitGate` e `LevelFloors`.
+  - À noite a névoa escurece seguindo a luz direcional da cena (`NightDim`/`DirectionalPeak`, CVar `FogreNight`, padrão 24%).
+    O relógio sozinho falhava com FreezeTime e na cena noturna da Seleção de Cena.
+- WIP do Antigravity incluído nos commits, com autorização do mantenedor ("Junto com Antigravity"):
+  - sliders de altura, velocidade e dispersão no `main.lua`, salvos em `ship.storage` e aplicados via `configure`;
+  - camada mais rasa (altura 16, falloff 5, extinção 0,25);
+  - ciclo do flow de 36/72 para 120/240 em `gfx_direct3d11.cpp`.
+- LeakProbe retirado do host: `WorldPass.cpp` voltou ao HEAD e `gfx_direct3d11.cpp` ficou só com o ciclo do flow.
+  - As sondas (`gfx_heap_stack_probe.h`, `gfx_leak_probe.h`) e os `*.pre-review`/`*.pre-flowmap` foram arquivados, não
+    apagados, em `logs/gfx-unify-001/diagnostics-archive-20261127/`.
+- Revisões em jogo: a faixa branca da r2_14 e os dentes da r2_02 sumiram. O vinco do terraço é a própria borda do terraço.
+- Testado e descartado:
+  - Desfoque [1,2,1] da máscara fina contra os dentes no pé da parede: com 2 e 4 passadas, a névoa recua da parede e os
+    dentes ficam mais visíveis.
+  - Névoa rala sobre a água da vila (CVar `FogreWaterMist`): em 100% deu só +2 a +3 níveis de brilho no riacho, média de
+    3 capturas. Revertido; o patch e o pacote estão no arquivo acima.
+
+## Commits
+
+- `FOGREMASTER-001` (`agent/FOGREMASTER-001`): `adc4a53` — `fix(fogremaster): névoa escurece à noite e sliders de altura,
+  velocidade e dispersão`. Antes dele, nesta rodada: `f9da6d9` (barranco com o fluido fino) e `935e970`.
+- `GFX-UNIFY-001-host\libultraship` (`agent/GFX-UNIFY-001`): `3599f853` — `fix(fast): placas e dentes da névoa no
+  caminho compacto e ciclo do flow mais longo`.
+- `GFX-UNIFY-001-host` (`agent/GFX-UNIFY-001-host`): `ef79836f3` — `build(libultraship): atualiza para 3599f853`.
+- **Push:** em 27/11 o mantenedor autorizou o push das três branches, todos fast-forward:
+  - libultraship `1c4a267e..3599f853`;
+  - Shipwright `0892a263d..ef79836f3`;
+  - link-span-examples `agent/FOGREMASTER-001`, branch nova.
+
+  Junto subiram os commits locais de 26–27/11 listados nas seções do fim deste arquivo. Os registros de coordenação
+  deste fechamento estão só em commit local.
+
+## Arquivos alterados
+
+- Mod: `oot-native/fogremaster/{provider.cpp, main.lua, fog_color.h, fog_color_tests.cpp, fog_field.h,
+  fog_field_tests.cpp, fog_stable_tests.cpp}`.
+- libultraship: `src/fast/backends/fog_volume_shader.h` e `src/fast/backends/gfx_direct3d11.cpp`.
+- Host: gitlink `libultraship`.
+- Coordenação: este handoff, o claim e `docs/agents/Plans.md`.
+
+## Validação executada
+
+- Build Release do mod em `C:\LinkSpanPlaytest\GfxUnify-CleanBuild\fogremaster-build`. O pacote foi feito com
+  `package-linkspan-mod.ps1`.
+- CTest do mod: `fog_field`, `fog_stable` e `follow_hysteresis`.
+  - O `fog_color` não roda pelo ctest (exe travado pelo antivírus, BAD_COMMAND). Rodou à parte em
+    `scratchpad\fct\colortest.exe`.
+- Playtest com MCP no jogável `C:\LinkSpanPlaytest\M02-Fog-Polish-Test` (soh.exe `71376F83`, layout `875d1455`).
+  - Kokiri de dia e de noite pela Seleção de Cena, câmera livre e A/B por CVar no console.
+  - Sessões em `logs/playtest/20261127-*`; a última é `20261127-182914-6225d5`, com as capturas W7–W9 e A0/A100.
+- A/B da água por média de 3 capturas por ajuste. A parede é a região de controle, com delta 0,00.
+- Pacote final recompilado depois de reverter o experimento da água. Comparado byte a byte com o F9CCAF43: só diferem
+  4 bytes, os carimbos de data da DLL.
+
+## Resultado da validação
+
+- `fog_field`, `fog_stable`, `follow_hysteresis` e `colortest` passaram (3/4 no ctest e `fog_color` à parte).
+- Em jogo: a névoa escurece à noite, as placas e os dentes da r2_02 sumiram, e a faixa da r2_14 também.
+- Os sliders carregam e aplicam os valores salvos: stats `height_pct=100 speed_pct=225 dispersion_pct=40`.
+  - O arraste na interface não foi testado; o computer-use não alcança o soh.exe.
+- O jogável terminou com o pacote `FogreMaster-0.33.8` F9CCAF43 (equivalente ao `adc4a53`).
+  - A config foi restaurada (`gOpenWindows.Menu=1`, sem CVars de teste).
+  - O soh.exe do teste foi fechado.
+
+## Pendências
+
+- Dentes fracos no pé das paredes oblíquas.
+  - Causa: degrau da máscara binária de 80 u da vila.
+  - Correção provável: geometria de parede abaixo de 80 u, com raycast de piso por célula fina. Não foi feita.
+- Arraste dos sliders na interface ImGui: teste manual do mantenedor.
+- `fog_color` no ctest bloqueado pelo antivírus. Pedir exclusão do diretório de build ou rodar a cópia avulsa.
+- Fila de marcos M02b e M03–M13 ([fila de marcos](../../docs/plans/gfx-unify-001-milestones.md)).
+- Diffs do Codex C3–C6 ainda não integrados: M06 luz local, split de desempenho do shader, soak de heap e MM/W4 (seção de 27/11 manhã).
+- Notas não bloqueantes de 27/11 manhã:
+  - névoa vazando sobre o letterbox no Z-target;
+  - arestas diagonais escuras no túnel de Lost Woods com o Policroma ligado.
+
+## Riscos
+
+- O push levou junto commits locais de 26–27/11 que só tinham revisão local. Não há PR aberto; a revisão no GitHub ainda
+  não aconteceu.
+- `fog_color` fora do ctest: uma regressão nesse teste não aparece no gate automático enquanto o antivírus travar o exe.
+- Regra do host: `OotNativeViewGame` recusa a grade inteira se uma célula fechada levar densidade. A névoa some sem log
+  no mod. Qualquer mudança na máscara precisa manter densidade só em célula aberta.
+
+## Próxima ação recomendada
+
+Seguir a fila de marcos a partir de M02b, ou abrir PR das três branches para revisão. Antes de mexer de novo na máscara da
+vila, prototipar o raycast de piso por célula fina para os dentes do pé da parede.
+
+## Registro inicial — 09/11/2026 (histórico)
+
+### Estado
+
 claimed. A árvore unificada existe, compila e rodou em jogo com as duas frentes
 no mesmo quadro. Falta um build limpo dessa árvore; o executável de prova foi
 linkado à mão. Nada foi commitado.
 
-## Resultado
+### Resultado
 
 - Worktree `GFX-UNIFY-001-host` (branch `agent/GFX-UNIFY-001-host`, base
   `ea5defb17`) com a libultraship em `GFX-UNIFY-001-host/libultraship` (branch
@@ -34,11 +136,11 @@ linkado à mão. Nada foi commitado.
 - Os diffs da árvore unificada somam exatamente os das duas origens
   (`interpreter.cpp` 340+/31−, `z_play.c` 69+).
 
-## Commits
+### Commits
 
 - Nenhum; commit não foi autorizado.
 
-## Arquivos alterados
+### Arquivos alterados
 
 - Host: `soh/src/code/z_play.c`, `soh/soh/native/OotNativeEngine.cpp`,
   `soh/soh/native/OotNativeViewGame.cpp`, `soh/native-sdk/tests/EngineTests.cpp`,
@@ -49,7 +151,7 @@ linkado à mão. Nada foi commitado.
   `fog_*` em `src/fast/backends/`.
 - Coordenação: este handoff e o claim, em `FOGREMASTER-001-core`.
 
-## Validação executada
+### Validação executada
 
 - Windows 11, MSVC 14.44, Release x64. Receita em `C:/GfxUnify/build/build.cmd`,
   derivada da receita de `C:/ShaderPackCutouts/build`.
@@ -65,7 +167,7 @@ linkado à mão. Nada foi commitado.
   esse pack quando não há seleção salva; é fixture de teste.
 - Sessão `logs/playtest/20261109-210156-f98284`.
 
-## Resultado da validação
+### Resultado da validação
 
 - Kokiri Forest: os vitrais e as luzes do pack e o volume do FogreMaster no
   mesmo quadro, HUD íntegro. Log do FogreMaster com `volumes=346 flows=346
@@ -78,7 +180,7 @@ linkado à mão. Nada foi commitado.
   passaram, e uma no executável de controle (`C:/GfxUnify/control`, exe do
   Policroma) também. Causa não identificada.
 
-## Pendências
+### Pendências
 
 - Build limpo da árvore unificada. Os discos C: e D: têm menos de 4 GB livres;
   E: tem 24 GB.
@@ -90,7 +192,7 @@ linkado à mão. Nada foi commitado.
 - Repetir o crash de abertura de arquivo para saber se vem do link à mão.
 - Trazer edições do Codex na SHADERPACK-001 posteriores a 09/11 às 20:50.
 
-## Riscos
+### Riscos
 
 - O executável de prova mistura objetos de `C:/FogM4/build` compilados em
   09/11 às 08:59, quando fontes de uma versão anterior da SHADERPACK-001

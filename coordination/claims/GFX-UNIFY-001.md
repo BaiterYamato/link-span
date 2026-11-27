@@ -1,6 +1,6 @@
 # GFX-UNIFY-001
 
-- Status: claimed
+- Status: released
 - Agent: Claude
 - Platform: Windows
 - Branch: agent/GFX-UNIFY-001-host (host) e agent/GFX-UNIFY-001 (libultraship)
@@ -16,6 +16,19 @@
   - GFX-UNIFY-001-host/soh/native-sdk/tests/EngineTests.cpp
   - GFX-UNIFY-001-host/libultraship/src/fast/**
   - GFX-UNIFY-001-host/libultraship/include/fast/**
+  - GFX-UNIFY-001-host/libultraship/src/fast/backends/fog_volume_shader.h (commit 3599f853)
+  - GFX-UNIFY-001-host/libultraship/src/fast/backends/gfx_direct3d11.cpp (commit 3599f853)
+  - GFX-UNIFY-001-host/libultraship (gitlink, commit ef79836f3)
+  - FOGREMASTER-001/oot-native/fogremaster/provider.cpp (commit adc4a53)
+  - FOGREMASTER-001/oot-native/fogremaster/main.lua (commit adc4a53)
+  - FOGREMASTER-001/oot-native/fogremaster/fog_color.h (commit adc4a53)
+  - FOGREMASTER-001/oot-native/fogremaster/fog_color_tests.cpp (commit adc4a53)
+  - FOGREMASTER-001/oot-native/fogremaster/fog_field.h (commit adc4a53)
+  - FOGREMASTER-001/oot-native/fogremaster/fog_field_tests.cpp (commit adc4a53)
+  - FOGREMASTER-001/oot-native/fogremaster/fog_stable_tests.cpp (commit adc4a53)
+  - FOGREMASTER-001-core/coordination/handoffs/GFX-UNIFY-001.md
+  - FOGREMASTER-001-core/docs/agents/Plans.md
+- Released: 2026-11-27, noite (Claude). Fechamento no topo do handoff; nada de código ficou sem commit.
 - Goal:
   - Reunir numa única árvore do host as alterações sem commit da FOGREMASTER-001
     e da SHADERPACK-001, para que o volume de névoa e o passe de shaderpack
