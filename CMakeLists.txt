@@ -136,7 +136,10 @@ add_custom_command(
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/conformance/PackageHelloWorld.py"
     COMMENT "Empacotando hello-world.shipmod"
     VERBATIM)
-add_custom_target(package_examples DEPENDS "${SHIPLUA_HELLO_WORLD_PACKAGE}")
+add_custom_target(package_examples ALL DEPENDS "${SHIPLUA_HELLO_WORLD_PACKAGE}")
+# O validador de manifestos valida hello-world.shipmod no ctest (hello_world_package_validation);
+# o pacote de exemplo precisa existir mesmo quando apenas o validador é compilado.
+add_dependencies(shiplua_manifest_validator package_examples)
 
 
 # O mod test runner executa pacotes .shipmod em alguns testes do ctest; o
