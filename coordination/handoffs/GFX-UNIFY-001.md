@@ -3543,3 +3543,34 @@ Estado: em validação pelo usuário. Nada commitado.
 - **Próximos candidatos prontos (fora do M02):**
   - `w4-hlsl-unbound-opt` (`logs/gfx-unify-001/codex-20261126-m02/w4-hlsl-unbound-opt/`): `unbound-opt.patch` + `prewarm_shader_cache.py` + split `PSLayerUpscaleTuned` (pendente validação A/B visual).
   - `w5-mm-and-tests` (`logs/gfx-unify-001/codex-20261126-m02/w5-mm-and-tests/mm-world-adapter.patch`): correção equivalente do prefixo `__OTR__` para `MM-NATIVE-001` (`MmWorldAdapter.cpp`).
+
+## 27/11 manhã — fechamento Visual Fog + Interações + Correção Fairy Light (commits locais)
+
+- **Commits locais consolidados (GIT LOCAL APENAS, sem `push`/`fetch`/`pull`/`gh`; todos verificados sem `LeakProbe`/`.serena/`/backups e com `LeakProbe` preservado unstaged em `WorldPass.cpp` e `gfx_direct3d11.cpp`):**
+  - `GFX-UNIFY-001-host\libultraship` (`agent/GFX-UNIFY-001`): `cfa2a11022b882435ee3612bb2cdbdbc926cffaa` — `fix(fast): corrige projecao widescreen do FogVolume e refina lod/historico DX11` (`screen_projection.h`, `screen_projection_test.cpp`, `interpreter.cpp`, `fog_volume_shader.h`, `gfx_direct3d_common.h`, `gfx_direct3d11.cpp` sem `reuseReduced`).
+  - `GFX-UNIFY-001-host` (`agent/GFX-UNIFY-001-host`): `ee5777cd792d6a755b3670a37aae4e49c38d4170` — `fix(shaderpacks): alinha projecao widescreen de luzes e promove fogLayer para FP32` (`WorldPass.cpp` + `ExportSdk.cmake`, gitlink `libultraship` = `cfa2a110...`).
+  - `FOGREMASTER-001` (`agent/FOGREMASTER-001`): `935e9706d65445722a983ed2bd6b722039e618bb` — `fix(fogremaster): aplica 4 correcoes de interacao fisica, densidade e fallback` (`fog_field.{h,cpp}`, `provider.cpp`, `fog_field_tests.cpp`).
+- **Artefatos atualizados e verificados em `C:\LinkSpanPlaytest\Pacotao-Clean-M02-Stage` (junction `assets` NTFS `0xa0000003` intacta, `Save` vazio, `cache` ausente):**
+  - `OOT_NATIVE_LAYOUT_ID`: `875d1455aa6e54fbc706cd3f7ce3a50ccdf07328c1dff2049f35467f95515929` (inalterado).
+  - `soh.exe`: `f0a8261f39f277309747f75341aaa4c8c716936f200e27d6dcdf65b5276607e5`.
+  - `soh.symbols`: `9256e9c1d2fabdab7658d4468ecd6d65d9c2730c7d717fe2184d3efbd90b9805`.
+  - `soh.pdb`: `12737a4a99e55b925048fd0f0e79cd4a181ffe2530d896291398f9ef4c9af913`.
+  - `mods\LinkSpan-NEI-0.3.26-layout-875d1455.shipmod`: `87ec5747ba3a89352283f53126c5922f1e17799ba1928b73d2486fdbd7f63422` (`host_fingerprints = ["f0a8261f..."]`).
+  - `mods\FogreMaster-0.33.8-layout-875d1455.shipmod`: `e425cbb4e2f094eb231e72aa690cb8bb843216d5402a5000b379496023baac60` (`host_layout_id = 875d1455...`).
+- **Gates & CTests (reexecutados de forma independente em Release):**
+  - Host (`CleanBuild\build`): **92/92 PASS** (incl. `#10 linkspan_public_symbols_pe`, `#11 linkspan_spatial_upscale_warp_tests`, `#12 screen_projection_test`, `#9 oot_native_playtest_tool`).
+  - FogreMaster (`CleanBuild\fogremaster-build`): **4/4 PASS** (`fog_field`, `fog_color`, `fog_stable`, `follow_hysteresis`).
+  - NEI 0.3.26 (`CleanBuild\nei-m02\build`): **7/7 PASS** (`linkspan_nei_*`).
+  - C2 Fog Shader (WARP + FXC): **PASS** (`11/11` variantes DX11); `check-public-symbols.py`: `2270` entradas (`2088` funções, `182` variáveis), `0` divergências (build, stage e playtest).
+- **Resultados visuais BEFORE vs AFTER (`logs/gfx-unify-001/m02-fog-visual-test/` vs `m02-fog-visual-test-after/`, 55 PNGs, `0` `[error]`/`[critical]`, `0` `cached_frames=`):**
+  - **Fairy Light (Policroma `WorldPass` + FogVolume `gfx_draw_fog_volume`, `1920×1009`):** deslocamento radial `R≈1,4272` eliminado em todos os 5 ângulos — `left_side` (`-257,5 px -> +2,55 px`, `poli_off +2,86 px`), `right_side` (`+205,6 px -> old_zone_delta=0.0`), `scenic` (`+258 px -> -1,67 px` em `03_fog_off`, halo à direita eliminado), `ladder` (brilho na névoa em `02_policroma_off` e no solo/placa em `01`/`03` centrados sob a fada) e `graveyard_night` (brilho verde da Navi centrado na lápide).
+  - **Regressão Iris `b10` (`ComplementaryUnbound_r5.9.3.zip`):** carregado sem erros (`0` `[error]`), luz da fada à esquerda alinhada sem dupla escala de aspecto (`info[2]=1.0f`).
+  - **Névoa Densa (`d100`) & Qualidade `0/1/2` (`d25`, `fogLayer` FP32 + `PSLow` C2 + `reuseReduced` OFF):** ilhas branco-chapadas com salto de contorno (`184->196`) eliminadas em todos os modos — `quality_0` (`jumps>=10`: `575 -> 0`, `p99.9`: `13.0 -> 2.0`), `quality_1` (`387 -> 0`), `quality_2` (`15 -> 0`), `d100_spin_before` (`102 -> 0`), `d100_spin_after_1500ms` (`504 -> 0`). Interações físicas (`link=59`, `cuts=16`, `spins=1`, `lands=1`, `CRIGHT` bumerangue `+24 stirs`, fallback `volume_pref=0/1`) e multi-cena (Lost Woods, Graveyard Night, Inside Deku Tree) validadas limpas.
+- **Notas não bloqueantes registradas:**
+  - `fog_d25_11_interact4_boomerang.png`: passe de névoa volumétrica vaza sobre as barras pretas do letterbox durante Z-target/arremesso.
+  - `fog_d25_18_lost_woods_policroma_on.png`: arestas geométricas diagonais escuras visíveis no plano escuro da saída do túnel com Policroma ON (ausentes com Policroma OFF).
+- **Status dos diffs Codex C3–C6 (`logs/gfx-unify-001/codex-20261127-fog-fairy/`, não integrados nesta rodada):**
+  - `c3-fog-local-light-m06`: diffs limpos (sem `LeakProbe`, preservam pré-aquecimento MSAA) aprovados em `git apply --check`, `12/12` FXC e WARP; validação visual A/B atrás de obstáculos e integração no host em aberto.
+  - `c4-fog-shader-split-perf`: diff sobre `5ea629fd` especializando heatmap do `PSLayerUpscaleTuned` (`13,88 s -> 1,83 s` no `D3DCompile`, `11/11` demais DXBC idênticos), `git apply --check` OK; build do host e paridade em jogo pendentes.
+  - `c5-heap-soak-diag`: diff com staging reutilizável no upload da grade fina (`+0,48987 MiB/rodada` recalculado) + roteiro de soak `30–75` rodadas, `git apply --check` OK; validação em jogo pendente.
+  - `c6-mm-and-w4-ab`: `mm-world-adapter.patch` validado estaticamente (sem compilação MM) e `compare_unbound_ab.py` validado em `--dry-run`/testes sintéticos (captura DX11 real do W4 pendente).
