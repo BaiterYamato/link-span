@@ -3518,3 +3518,28 @@ Estado: em validação pelo usuário. Nada commitado.
   - `POLICROMA-001-examples` (`agent/SHADERPACK-001-policroma`): `30d10d4d3d9fe0a51ed83621865b7de4a20e1954` (Policroma 0.8.0), `cb95e867de0409fb2422440e703466081bef5947` (docs Fairy Light Color 0.2.1), `ae06e6ae60187615eb266db10e3b928d4d48f064` (Policroma 0.8.1).
   - `FOGREMASTER-001` (`agent/FOGREMASTER-001`): `d3264a5554a6e3bd788c47a8be4a209a5b4772ba` (FogreMaster 0.33.8, 15/15 arquivos conferidos contra `canonica/`, 4/4 CTest funcionais).
   - `GFX-PBR-001-examples` (`agent/GFX-PBR-001-labpbr`): `98ffa4dacffdb780d99d0d6a81af309dd4605aea` (`labpbr-pilot`), `b9183eaeb40398bdc5cfa6b36a2d6263b187ad16` (`kokiri-distance-haze`), `f4612a2db7ebe8ba58bc3b29ceff420529caaa15` (`kokiri-volume-sun`).
+
+## 26/11 noite–27/11 madrugada — fechamento M02 (Pacotão Clean M02 + port local)
+
+- **Commits locais consolidados (GIT LOCAL APENAS, sem `push`/`fetch`/`pull`/`gh`; todos verificados sem `LeakProbe`/`.serena/`/backups e com `LeakProbe` preservado unstaged nas worktrees do host):**
+  - `GFX-UNIFY-001-host\libultraship` (`agent/GFX-UNIFY-001`): `5ea629fdf78710c2d969dc1adf9926f91cf71aee` — `fix(dx11): pré-aquece shaders de névoa MSAA em background e protege cache de disco`.
+  - `GFX-UNIFY-001-host\extern\ship-lua` (`agent/GFX-UNIFY-001-ship-lua`): `581652d3278accc374192e0276f763e33d08d047` — `fix(validator): garante dependencia package_examples e diagnostico path does not exist`.
+  - `FOGREMASTER-001-core` (`agent/FOGREMASTER-001-plan`): `15bc5be250b90c173c9bd940dbe43d7df4ea52f4` — `fix(validator): garante dependencia package_examples e diagnostico path does not exist`.
+  - `GFX-UNIFY-001-host` (`agent/GFX-UNIFY-001-host`): `8a690c37c43355b21334528cf2b9d7f869b430e8` — `fix(gfx-unify): integra M02 (cold-start DX11, espadas, batch de save e submódulos)` (gitlinks `libultraship` = `5ea629fd...`, `extern/ship-lua` = `581652d3...`).
+- **Artefatos de entrega aprovados em `C:\LinkSpanPlaytest\Pacotao-Clean-M02-Stage`:**
+  - `OOT_NATIVE_LAYOUT_ID`: `875d1455aa6e54fbc706cd3f7ce3a50ccdf07328c1dff2049f35467f95515929` (inalterado).
+  - `soh.exe`: `BEE719FBE9CC21518E7319798F181647D182F9C9EDAA2D97D020E41CF43BDEA0`.
+  - `soh.symbols`: `5A1F7EA90F12715F8E7542CAEC5F79AFCA3FFD3C8648F1A35984EFBBA24425D5`.
+  - `soh.pdb`: `453254FB95D189DE59959525624F449D3EF26C58D20A64599EE988E81874C8DA`.
+  - `soh.o2r`: `0D67B2FF1E5D7042944BFCCA733255DE6B22E80CD5390D61E57C08FCF8CF8F71`.
+  - `LinkSpan-NEI-0.3.26-layout-875d1455.shipmod`: `7B343219AB5A3E40FC384BD8C9EB1F0F0F01213279F74F34B1F815A156140F92`.
+- **Métricas e gates verificados:**
+  - **CTest Release (host):** **91/91** aprovados (`0` falhas, `0` `not run`, `0` `Unable to find executable`, incluindo os 2 novos `validator_missing_file_existing_parent` e `validator_missing_file_missing_parent`). Relatórios em `logs/gfx-unify-001/m02-ctest-gate-report.txt` e `logs/gfx-unify-001/m02-dx11-smoke/RELATORIO-M02-INTEGRACAO.md`.
+  - **CTest NEI 0.3.26:** **7/7** `linkspan_nei_*` aprovados; `check-public-symbols.py`: `2270` entradas (`2088` funções, `182` variáveis), `0` divergências.
+  - **Smoke DX11 ao vivo** (`Kokiri` cena 85, `1920×1009`, MSAA 4×, `Kokiri-Bruma-e-Sol.zip` / `nevoa-cinza`):
+    - `Cold`: `41,051 s` não bloqueante (`ps_hits=0/8`, cache `LSPCSO02`, 1º frame `+813,86 ms` pós-ativação); `Warm`: `2,98 ms` (`8/8`); `Prewarm W1` (`prewarm_shader_cache.py --format w1`): `3,01 ms` (`8/8`).
+    - 1º `policroma_toggle` OFF frio: `7.573 ms -> 6 ms` (`transition_ms=0,15 ms`, `msaa_cache=true`, `0` janelas pad zeradas).
+    - `4/4` superfícies LabPBR carregadas sem warnings (`kokiri-floor`, `kokiri-stone`, `kokiri-wood`, `kokiri-vegetation`), `0` warnings de espadas (`OotWorldAdapter`), `0` warnings `linkspan-demo.save`, `1` `Save File Finish` (`12–15 ms`, antes 12 gravações em 44 ms) no 1º `Load File` do slot novo, e NEI 0.3.26 com `fork: active (27 items)` junto aos demais 4 mods e `linkspan.tool.playtest`.
+- **Próximos candidatos prontos (fora do M02):**
+  - `w4-hlsl-unbound-opt` (`logs/gfx-unify-001/codex-20261126-m02/w4-hlsl-unbound-opt/`): `unbound-opt.patch` + `prewarm_shader_cache.py` + split `PSLayerUpscaleTuned` (pendente validação A/B visual).
+  - `w5-mm-and-tests` (`logs/gfx-unify-001/codex-20261126-m02/w5-mm-and-tests/mm-world-adapter.patch`): correção equivalente do prefixo `__OTR__` para `MM-NATIVE-001` (`MmWorldAdapter.cpp`).
