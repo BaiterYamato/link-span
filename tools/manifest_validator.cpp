@@ -53,6 +53,15 @@ std::string MensagemParaAutor(ShipLua::ErrorCode code, const std::string& detalh
         }
         return "TOML syntax error";
     }
+    if (detalhe == "path does not exist") {
+        return "path does not exist";
+    }
+    if (detalhe == "path is a symbolic link") {
+        return "path is a symbolic link";
+    }
+    if (detalhe == "path is unreadable") {
+        return "path is unreadable";
+    }
     switch (code) {
         case ShipLua::ErrorCode::PermissionDenied:
             return "the package contains an unsafe or forbidden path";
@@ -68,9 +77,18 @@ std::string MensagemParaAutor(ShipLua::ErrorCode code, const std::string& detalh
 ShipLua::Result<ShipLua::Manifest> ValidarEntrada(const std::filesystem::path& entrada) {
     std::error_code error;
     const auto status = std::filesystem::symlink_status(entrada, error);
-    if (error || std::filesystem::is_symlink(status)) {
+    if (status.type() == std::filesystem::file_type::not_found ||
+        error == std::errc::no_such_file_or_directory) {
         return ShipLua::Result<ShipLua::Manifest>::err(
-            ShipLua::ErrorCode::PermissionDenied, "path is missing, unreadable or a symbolic link");
+            ShipLua::ErrorCode::InvalidArgument, "path does not exist");
+    }
+    if (std::filesystem::is_symlink(status)) {
+        return ShipLua::Result<ShipLua::Manifest>::err(
+            ShipLua::ErrorCode::PermissionDenied, "path is a symbolic link");
+    }
+    if (error) {
+        return ShipLua::Result<ShipLua::Manifest>::err(
+            ShipLua::ErrorCode::HostFailure, "path is unreadable");
     }
     if (std::filesystem::is_directory(status)) {
         return ShipLua::ParseManifestFile((entrada / "manifest.toml").string());

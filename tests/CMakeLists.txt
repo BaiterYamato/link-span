@@ -224,6 +224,14 @@ set_tests_properties(validator_invalid_manifest PROPERTIES WILL_FAIL TRUE)
 add_test(NAME validator_usage COMMAND shiplua_manifest_validator)
 set_tests_properties(validator_usage PROPERTIES WILL_FAIL TRUE)
 
+foreach(parent IN ITEMS existing missing)
+    add_test(NAME validator_missing_file_${parent}_parent
+        COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_manifest_validator_missing_path.py"
+            --validator "$<TARGET_FILE:shiplua_manifest_validator>"
+            --parent "${parent}")
+endforeach()
+
 add_test(NAME api_schema_validation
     COMMAND "${Python3_EXECUTABLE}" "${SHIPLUA_SOURCE_DIR}/tools/validate_api_schemas.py")
 add_test(NAME api_schema_validation_tests
