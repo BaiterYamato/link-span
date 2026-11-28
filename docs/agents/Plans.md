@@ -2211,7 +2211,14 @@ o progresso é registrado em novas seções `UPDATE` com o mesmo identificador.
   - Dentes fracos no pé das paredes oblíquas: pede raycast de piso por célula fina.
   - Arraste dos sliders na interface: teste manual.
   - `fog_color` no ctest.
-  - PR das três branches.
+  - PRs Shipwright#41 e libultraship#3 abertos, devolvidos na REV-A/A2 (27/11); R1 em andamento. Branch
+    `agent/GFX-UNIFY-001-ship-lua` publicada no link-span após APROVADO da REV-A2.
+  - Decisão do mantenedor (REV-A2 B2/B3/B4): migrar para mods Cloth, Debris, Decals, Leaves, WaterRipple, Weather,
+    PolicromaBridge, packs de exemplo, catálogo LabPBR de Kokiri e a caixa de névoa do FogVolumeProbe.
+    Frente ligada a HOST-SLIM-001, com ganchos genéricos no host. PRs #41 e #3 bloqueados para merge até concluir
+    a migração. Corrigir os padrões de mipmaps e anisotropia após a R1.
+  - REV-R1: ganho neutro de interiores e fluxo contínuo aprovados no código. Corrigir a persistência do ajuste
+    temporário de giro antes de nova revisão. Gates do host, declaração pelo Policroma e reteste em jogo pendentes.
   - Diffs do Codex C3–C6.
   - Marcos M02b e M03–M13.
 - **Refs:** `coordination/handoffs/GFX-UNIFY-001.md` (topo), `docs/plans/gfx-unify-001-milestones.md`.

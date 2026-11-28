@@ -102,16 +102,31 @@ Branch: agent/GFX-UNIFY-001-host (host; a libultraship do submódulo está em `a
 
 ## Riscos
 
-- O push levou junto commits locais de 26–27/11 que só tinham revisão local. Não há PR aberto; a revisão no GitHub ainda
-  não aconteceu.
+- O push levou junto commits locais de 26–27/11 que só tinham revisão local. Os PRs Shipwright#41 (head `ef79836f3`) e
+  libultraship#3 (head `3599f853`) estão abertos, sem nenhum check de CI nesses heads. A REV-GFX-UNIFY-001-A (27/11,
+  Revisor Link-Span) devolveu o lote; correções em GFX-UNIFY-001-R1.
+- O gitlink `extern/ship-lua` do host aponta para `581652d3`, publicado em 27/11 na branch
+  `agent/GFX-UNIFY-001-ship-lua` do link-span depois do APROVADO da REV-A2.
+- REV-A2 devolveu os commits antigos dos PRs: há conteúdo compilado no host (Cloth, Debris, Decals, Leaves, WaterRipple,
+  Weather, PolicromaBridge, packs de exemplo, catálogo LabPBR de Kokiri, caixa de névoa do FogVolumeProbe) e mipmaps/
+  anisotropia ligados por padrão no DX11 vanilla. O mantenedor decidiu migrar esse conteúdo para mods, em frente
+  ligada a HOST-SLIM-001. O host mantém os ganchos genéricos. Os PRs Shipwright#41 e libultraship#3 ficam
+  bloqueados para merge até concluir a migração. Os padrões de mipmaps e anisotropia serão corrigidos após a R1.
+- Não há build, CTest, gate de símbolos nem WARP registrados nos heads `3599f853`/`ef79836f3`. Os 92/92 e 11/11 são de
+  08:41, antes desses commits.
 - `fog_color` fora do ctest: uma regressão nesse teste não aparece no gate automático enquanto o antivírus travar o exe.
 - Regra do host: `OotNativeViewGame` recusa a grade inteira se uma célula fechada levar densidade. A névoa some sem log
   no mod. Qualquer mudança na máscara precisa manter densidade só em célula aberta.
 
 ## Próxima ação recomendada
 
-Seguir a fila de marcos a partir de M02b, ou abrir PR das três branches para revisão. Antes de mexer de novo na máscara da
-vila, prototipar o raycast de piso por célula fina para os dentes do pé da parede.
+Corrigir a REV-R1: manter a preferência de giro no armazenamento do mod e aplicar ao renderer apenas um ajuste
+transitório, fora da configuração do host. O Revisor aprovou o ganho neutro de interiores e a continuidade do
+fluxo no código. A declaração pelo Policroma, os gates do host e o reteste em jogo continuam pendentes.
+Reenviar a correção e a coordenação ao Revisor. O submódulo ship-lua já está publicado e o commit está acessível.
+Após a R1, corrigir os padrões de mipmaps e anisotropia. Concluir a migração para mods e aguardar CI verde e
+autorização do mantenedor para merge dos PRs #41 e #3. Antes de retomar a máscara da vila, prototipar o raycast
+de piso por célula fina para os dentes do pé da parede.
 
 ## Registro inicial — 09/11/2026 (histórico)
 
