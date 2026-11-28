@@ -3,7 +3,7 @@
 - Status: released
 - Agent: Claude
 - Platform: Windows
-- Branch: agent/GFX-UNIFY-001-host (host) e agent/GFX-UNIFY-001 (libultraship)
+- Branch: agent/GFX-UNIFY-001-host
 - Started: 2026-11-09T20:50:00-03:00
 - Depends on: FOGREMASTER-001 (review), SHADERPACK-001 (active)
 - Files:
@@ -28,7 +28,44 @@
   - FOGREMASTER-001/oot-native/fogremaster/fog_stable_tests.cpp (commit adc4a53)
   - FOGREMASTER-001-core/coordination/handoffs/GFX-UNIFY-001.md
   - FOGREMASTER-001-core/docs/agents/Plans.md
-- Released: 2026-11-27, noite (Claude). Fechamento no topo do handoff; nada de código ficou sem commit.
+  - Entraram também no push de 27/11 (REV-GFX-UNIFY-001-A):
+  - GFX-UNIFY-001-host/extern/ship-lua (gitlink 581652d3)
+  - GFX-UNIFY-001-host/soh/CMakeLists.txt
+  - GFX-UNIFY-001-host/soh/hookable_sources.txt
+  - GFX-UNIFY-001-host/soh/native-sdk/ExportSdk.cmake
+  - GFX-UNIFY-001-host/soh/native-sdk/nei-core/**
+  - GFX-UNIFY-001-host/soh/soh/Enhancements/randomizer/randomizer_check_tracker.cpp
+  - GFX-UNIFY-001-host/soh/soh/OTRGlobals.cpp
+  - GFX-UNIFY-001-host/soh/soh/OotWorldAdapter.cpp
+  - GFX-UNIFY-001-host/soh/src/code/z_lights.c
+  - GFX-UNIFY-001-host/libultraship/cmake/dependencies/common.cmake
+  - GFX-UNIFY-001-host/libultraship/tests/**
+  - Commits antigos dos PRs #41 e #3 (REV-GFX-UNIFY-001-A2):
+  - GFX-UNIFY-001-host/soh/soh/Enhancements/Graphics/Cloth/**
+  - GFX-UNIFY-001-host/soh/soh/Enhancements/Graphics/Debris/**
+  - GFX-UNIFY-001-host/soh/soh/Enhancements/Graphics/Decals/**
+  - GFX-UNIFY-001-host/soh/soh/Enhancements/Graphics/Leaves/**
+  - GFX-UNIFY-001-host/soh/soh/Enhancements/Graphics/WaterRipple/**
+  - GFX-UNIFY-001-host/soh/soh/Enhancements/Graphics/Weather/**
+  - GFX-UNIFY-001-host/soh/soh/Enhancements/controls/FlyCamera.h
+  - GFX-UNIFY-001-host/soh/soh/Enhancements/controls/Mouse.cpp
+  - GFX-UNIFY-001-host/soh/soh/Enhancements/randomizer/SeedContext.cpp
+  - GFX-UNIFY-001-host/soh/soh/SaveManager.cpp
+  - GFX-UNIFY-001-host/soh/soh/ShipLuaBootstrap.cpp
+  - GFX-UNIFY-001-host/soh/soh/SohGui/SohMenuSettings.cpp
+  - GFX-UNIFY-001-host/soh/soh/native/OotNativeHooksGame.cpp
+  - GFX-UNIFY-001-host/soh/soh/native/OotNativeView.cpp
+  - GFX-UNIFY-001-host/soh/src/code/graph.c
+  - GFX-UNIFY-001-host/soh/src/code/z_effect_soft_sprite_old_init.c
+  - GFX-UNIFY-001-host/soh/src/code/z_player_lib.c
+  - GFX-UNIFY-001-host/soh/src/overlays/actors/ovl_En_Kusa/z_en_kusa.c
+  - GFX-UNIFY-001-host/soh/src/overlays/actors/ovl_En_Wood02/z_en_wood02.c
+  - GFX-UNIFY-001-host/soh/src/overlays/actors/ovl_player_actor/z_player.c
+  - GFX-UNIFY-001-host/libultraship/docs/**
+- Branches complementares: libultraship em agent/GFX-UNIFY-001, mod em agent/FOGREMASTER-001,
+  ship-lua em agent/GFX-UNIFY-001-ship-lua, coordenação em agent/FOGREMASTER-001-plan.
+- Released: 2026-11-27, noite (Claude). Fechamento no topo do handoff. Nada de código ficou sem commit. O gitlink
+  extern/ship-lua (581652d3) foi publicado em 27/11 após o APROVADO da REV-A2. A revisão devolveu o lote; as correções seguem em GFX-UNIFY-001-R1.
 - Goal:
   - Reunir numa única árvore do host as alterações sem commit da FOGREMASTER-001
     e da SHADERPACK-001, para que o volume de névoa e o passe de shaderpack
