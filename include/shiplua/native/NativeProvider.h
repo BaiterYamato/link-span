@@ -39,7 +39,22 @@ struct NativeEscapeHatch {
     // as remoções desse dono saíram do mecanismo de desvio. Ausentes = cada operação vale no retorno.
     std::function<void(std::string_view owner)> beginBatch;
     std::function<ShipNativeStatus()> commitBatch;
+
+    // SDK v1 (D13): acesso interno, sem fingerprint no manifesto. O host publica uma lista nomeada (ex.:
+    // "nei-core"), gerada a cada build, com os nomes fora do catálogo público que um provider pode resolver e,
+    // para os desviáveis, o pin (SHA-256 do fonte normalizado da função). Quem garante o par executável/tabela é
+    // o host. Vazio = host sem acesso interno.
+    std::string internalAccess;
+    // true para nome da lista. Nome listado resolve por `resolve`.
+    std::function<bool(std::string_view name)> internalListed;
+    // Pin do host para um nome desviável da lista; vazio = nome não desviável.
+    std::function<std::string(std::string_view name)> internalPin;
+    // Opcional: aviso para o log do host (recusa de patch, campo depreciado). Ausente = stderr.
+    std::function<void(std::string_view owner, std::string_view message)> warn;
 };
+
+// SDK v1 (D13): provider/patch-pins.json lido e conferido (nome → SHA-256 do fonte normalizado).
+using NativePatchPins = std::map<std::string, std::string, std::less<>>;
 
 // ABI 1.4 (RFC 0029): catálogo público do host, nome simples → endereço, gerado das declarações diretas de
 // functions.h e variables.h. Independe do escape hatch: não lê soh.symbols, PDB nem o hash do executável.
@@ -119,6 +134,10 @@ class NativeProvider {
     static ShipNativeStatus SHIP_NATIVE_CALL InstallPatch(void*, uintptr_t, void*, void**, uint64_t*) noexcept;
     static ShipNativeStatus SHIP_NATIVE_CALL RemovePatch(void*, uint64_t) noexcept;
     bool EscapeHatchAllowed() noexcept;
+    // Fingerprint (depreciado) ou acesso interno com pins: libera install/remove_patch.
+    bool PatchingAllowed() noexcept;
+    ShipNativeStatus CheckPin(uintptr_t target) noexcept;
+    void Warn(const std::string& message) noexcept;
     bool RemovePatches(bool deferred) noexcept;
     void* mLibrary = nullptr;
     void* mInstance = nullptr;
@@ -131,6 +150,13 @@ class NativeProvider {
     std::shared_ptr<NativeEscapeHatch> mEscapeHatch;
     std::shared_ptr<NativePublicSymbols> mPublicSymbols;
     bool mPublicAllowed = false;
+    // SDK v1 (D13): acesso interno liberado (lista do host = internal_access do manifesto, layout igual).
+    bool mInternalAllowed = false;
+    NativePatchPins mPatchPins;
+    // D13: primeiro pin divergente do pacote; com ele, nenhum desvio do provider passa (o fork vale inteiro).
+    std::string mPinsStale;
+    // Endereço → nome pedido, para o pin no install_patch (só nomes resolvidos por este provider).
+    std::map<uintptr_t, std::string> mResolvedNames;
     std::function<void(std::string_view owner)> mOnProviderUnload;
     std::vector<std::string> mHostFingerprints;
     std::vector<uint64_t> mPatches;
@@ -150,5 +176,20 @@ class NativeProvider {
 
 // Validação compartilhada pelo parser e pela API C++ de carga.
 Result<void> ValidateNativeManifest(const NativeProviderManifest& provider);
+
+// SDK v1 (D13): lê provider/patch-pins.json ([{"name": "...", "source_sha256": "<64 hex>"}, ...]), confere o
+// SHA-256 do arquivo contra patch_pins_sha256 e o formato (no máximo 1024 entradas, nome sem repetição).
+Result<NativePatchPins> LoadNativePatchPins(const Manifest& manifest, const std::filesystem::path& directory);
+
+// SDK v1 (D13): todas as conferências que NativeProvider::Load faz antes de abrir a biblioteca (layout, acesso
+// interno, arquivo de pins e cada pin contra o do host). Sem efeito colateral; ferramentas e testes usam a mesma
+// decisão do host sem carregar o mod.
+struct NativePreflight {
+    NativePatchPins pins;
+    // Pins que não batem com o host (ou nome não desviável): avisos; o install_patch desses nomes é recusado.
+    std::vector<std::string> pinProblems;
+};
+Result<NativePreflight> PreflightNativeProvider(const Manifest& manifest, const std::filesystem::path& directory,
+                                                const NativeProviderPolicy& policy);
 
 } // namespace ShipLua

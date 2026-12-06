@@ -7,8 +7,11 @@
 #include <cstdio>
 #include <cstring>
 #include <exception>
+#include <fstream>
+#include <iterator>
 #include <optional>
 #include <set>
+#include <sstream>
 #include <utility>
 
 #ifdef _WIN32
@@ -144,6 +147,144 @@ Result<std::filesystem::path> ResolveLibrary(const std::filesystem::path& root,
     return R::ok(absolute);
 }
 
+// SDK v1 (D13): SHA-256 do arquivo de pins (FIPS 180-4), sem depender de biblioteca do host.
+std::string Sha256Hex(const std::string& data) {
+    static constexpr uint32_t k[64] = {
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
+    uint32_t h[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+    std::string message = data;
+    const uint64_t bits = static_cast<uint64_t>(data.size()) * 8;
+    message.push_back(static_cast<char>(0x80));
+    while (message.size() % 64 != 56) message.push_back('\0');
+    for (int shift = 56; shift >= 0; shift -= 8) message.push_back(static_cast<char>((bits >> shift) & 0xff));
+    const auto rotr = [](uint32_t value, int count) { return (value >> count) | (value << (32 - count)); };
+    for (size_t block = 0; block < message.size(); block += 64) {
+        uint32_t w[64];
+        for (int i = 0; i < 16; ++i) {
+            const auto* byte = reinterpret_cast<const unsigned char*>(message.data() + block + 4 * i);
+            w[i] = (uint32_t(byte[0]) << 24) | (uint32_t(byte[1]) << 16) | (uint32_t(byte[2]) << 8) | byte[3];
+        }
+        for (int i = 16; i < 64; ++i) {
+            const uint32_t s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
+            const uint32_t s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+        }
+        uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+        for (int i = 0; i < 64; ++i) {
+            const uint32_t t1 = hh + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + k[i] + w[i];
+            const uint32_t t2 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
+            hh = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2;
+        }
+        h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
+    }
+    static constexpr char hex[] = "0123456789abcdef";
+    std::string out;
+    for (const uint32_t word : h) {
+        for (int shift = 28; shift >= 0; shift -= 4) out.push_back(hex[(word >> shift) & 0xf]);
+    }
+    return out;
+}
+
+// SDK v1 (D13): JSON estrito de provider/patch-pins.json: uma lista de objetos {"name", "source_sha256"} só com
+// strings. Qualquer outra forma é recusada (o arquivo é gerado pelo build do provider, nunca à mão).
+class PinsReader {
+  public:
+    explicit PinsReader(const std::string& text) : mText(text) {}
+    Result<NativePatchPins> Read() {
+        NativePatchPins pins;
+        Skip();
+        if (!Take('[')) return Fail("expected a JSON list");
+        Skip();
+        if (Take(']')) return End(std::move(pins));
+        for (;;) {
+            std::string name, pin;
+            Skip();
+            if (!Take('{')) return Fail("expected an object");
+            for (int field = 0; field < 2; ++field) {
+                std::string key, value;
+                Skip();
+                if (!String(key)) return Fail("expected a key");
+                Skip();
+                if (!Take(':')) return Fail("expected ':'");
+                Skip();
+                if (!String(value)) return Fail("values must be strings");
+                if (key == "name" && name.empty()) name = value;
+                else if (key == "source_sha256" && pin.empty()) pin = value;
+                else return Fail("each entry has exactly 'name' and 'source_sha256'");
+                Skip();
+                if (field == 0 && !Take(',')) return Fail("expected ','");
+            }
+            Skip();
+            if (!Take('}')) return Fail("expected '}'");
+            if (name.empty() || name.size() > 512) return Fail("invalid name");
+            if (pin.size() != 64 || !std::all_of(pin.begin(), pin.end(), [](char c) {
+                    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+                })) {
+                return Fail("source_sha256 of '" + name + "' must be 64 lowercase hex digits");
+            }
+            if (pins.size() >= 1024) return Fail("more than 1024 entries");
+            if (!pins.emplace(name, pin).second) return Fail("duplicate name '" + name + "'");
+            Skip();
+            if (Take(']')) return End(std::move(pins));
+            if (!Take(',')) return Fail("expected ',' or ']'");
+        }
+    }
+
+  private:
+    void Skip() {
+        while (mPos < mText.size() && (mText[mPos] == ' ' || mText[mPos] == '\n' || mText[mPos] == '\r' ||
+                                       mText[mPos] == '\t')) {
+            ++mPos;
+        }
+    }
+    bool Take(char c) {
+        if (mPos < mText.size() && mText[mPos] == c) {
+            ++mPos;
+            return true;
+        }
+        return false;
+    }
+    bool String(std::string& out) {
+        if (!Take('"')) return false;
+        while (mPos < mText.size()) {
+            const char c = mText[mPos++];
+            if (c == '"') return true;
+            if (static_cast<unsigned char>(c) < 0x20) return false;
+            if (c == '\\') {
+                if (mPos >= mText.size()) return false;
+                const char e = mText[mPos++];
+                if (e != '"' && e != '\\' && e != '/') return false;
+                out.push_back(e);
+            } else {
+                out.push_back(c);
+            }
+        }
+        return false;
+    }
+    Result<NativePatchPins> End(NativePatchPins pins) {
+        Skip();
+        if (mPos != mText.size()) return Fail("trailing data");
+        return Result<NativePatchPins>::ok(std::move(pins));
+    }
+    Result<NativePatchPins> Fail(const std::string& why) {
+        return Result<NativePatchPins>::err(ErrorCode::InvalidArgument,
+                                            "patch_pins: " + why + " (byte " + std::to_string(mPos) + ")");
+    }
+    const std::string& mText;
+    size_t mPos = 0;
+};
+
+std::string Short(std::string_view pin) {
+    return std::string(pin.substr(0, 12)) + "...";
+}
+
 struct Writer {
     char* bytes;
     uint32_t capacity;
@@ -169,6 +310,20 @@ Result<void> ValidateNativeManifest(const NativeProviderManifest& provider) {
         return Result<void>::err(ErrorCode::Unsupported,
                                  "provider.abi_version must be 1.0, 1.1, 1.2, 1.3 or 1.4");
     }
+    if (provider.internalAccess.size() > 64 ||
+        !std::all_of(provider.internalAccess.begin(), provider.internalAccess.end(), [](char c) {
+            return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.';
+        })) {
+        return Result<void>::err(ErrorCode::InvalidArgument,
+                                 "provider.internal_access must be a list name such as \"nei-core\"");
+    }
+    if (!provider.patchPinsSha256.empty() && !IsSha256Hex(provider.patchPinsSha256)) {
+        return Result<void>::err(ErrorCode::InvalidArgument, "provider.patch_pins_sha256 must be 64 hex digits");
+    }
+    if (!provider.patchPins.empty() && !ValidPath(provider.patchPins)) {
+        return Result<void>::err(ErrorCode::PermissionDenied,
+                                 "provider.patch_pins must be relative without traversal, colon or backslash");
+    }
     if (!provider.hostLayoutId.empty() && !IsSha256Hex(provider.hostLayoutId)) {
         return Result<void>::err(ErrorCode::InvalidArgument,
                                  "provider.host_layout_id must be a 64-digit hex layout id");
@@ -185,6 +340,83 @@ Result<void> ValidateNativeManifest(const NativeProviderManifest& provider) {
     return Result<void>::ok();
 }
 
+Result<NativePatchPins> LoadNativePatchPins(const Manifest& manifest, const std::filesystem::path& directory) {
+    using R = Result<NativePatchPins>;
+    if (!manifest.provider || manifest.provider->patchPins.empty()) return R::ok(NativePatchPins{});
+    const auto& provider = *manifest.provider;
+    if (!ValidPath(provider.patchPins)) {
+        return R::err(ErrorCode::PermissionDenied, "patch_pins path must be relative without traversal");
+    }
+    if (directory.empty()) return R::err(ErrorCode::InvalidArgument, "patch_pins needs the mod directory");
+    auto resolved = ResolveLibrary(directory, provider.patchPins);
+    if (!resolved.isOk()) {
+        return R::err(resolved.code, "patch_pins " + provider.patchPins + ": " + resolved.message);
+    }
+    std::ifstream input(*resolved.value, std::ios::binary);
+    std::string text((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+    if (!input.good() && !input.eof()) return R::err(ErrorCode::HostFailure, "patch_pins cannot be read");
+    if (text.size() > (1u << 20)) return R::err(ErrorCode::ResourceLimit, "patch_pins larger than 1 MiB");
+    const auto digest = Sha256Hex(text);
+    if (digest != LowerAscii(provider.patchPinsSha256)) {
+        return R::err(ErrorCode::InvalidArgument, "patch_pins_sha256 does not match " + provider.patchPins + " (" +
+                                                       Short(digest) + "); the file changed after packaging");
+    }
+    return PinsReader(text).Read();
+}
+
+Result<NativePreflight> PreflightNativeProvider(const Manifest& manifest, const std::filesystem::path& directory,
+                                                const NativeProviderPolicy& policy) {
+    using R = Result<NativePreflight>;
+    if (!manifest.provider) return R::err(ErrorCode::InvalidArgument, "provider manifest missing");
+    const auto valid = ValidateNativeManifest(*manifest.provider);
+    if (!valid.isOk()) return R::err(valid.code, valid.message);
+    if (const auto mismatch = LayoutMismatch(*manifest.provider, policy.publicSymbols.get())) {
+        return R::err(ErrorCode::Unsupported, *mismatch);
+    }
+    NativePreflight result;
+    const auto& provider = *manifest.provider;
+    if (provider.internalAccess.empty()) return R::ok(std::move(result));
+    // Mesmas regras do parser, para quem monta o Manifest em C++.
+    if (manifest.kind != ModKind::CoreExtension || manifest.loadPhase != ModLoadPhase::PreGame ||
+        provider.abiVersion != "1.4" || provider.hostLayoutId.empty()) {
+        return R::err(ErrorCode::InvalidArgument,
+                      "internal_access requires a pre_game core_extension with ABI 1.4 and host_layout_id");
+    }
+    const auto* hatch = policy.escapeHatch.get();
+    if (!hatch || hatch->internalAccess.empty() || !hatch->internalListed || !hatch->internalPin ||
+        !hatch->resolve) {
+        return R::err(ErrorCode::Unsupported, "internal_access '" + provider.internalAccess +
+                                                  "' needs a host with an internal access list; this host has none");
+    }
+    if (hatch->internalAccess != provider.internalAccess) {
+        return R::err(ErrorCode::Unsupported, "internal_access '" + provider.internalAccess + "' is not offered "
+                                                  "by this host (its list is '" + hatch->internalAccess + "')");
+    }
+    // D4: o acesso interno vale para o layout, não para um executável. Host sem layout id não confere nada.
+    if (!policy.publicSymbols || !IsSha256Hex(policy.publicSymbols->layoutId)) {
+        return R::err(ErrorCode::Unsupported, "internal_access needs a host that publishes its layout id");
+    }
+    auto pins = LoadNativePatchPins(manifest, directory);
+    if (!pins.isOk()) return R::err(pins.code, pins.message);
+    for (const auto& [name, pin] : *pins.value) {
+        std::string hostPin;
+        try {
+            hostPin = hatch->internalPin(name);
+        } catch (...) {
+            hostPin.clear();
+        }
+        if (hostPin.empty()) {
+            result.pinProblems.push_back("'" + name + "' is not patchable in host list '" + hatch->internalAccess +
+                                         "'");
+        } else if (LowerAscii(hostPin) != pin) {
+            result.pinProblems.push_back("'" + name + "' changed in this host build (host " + Short(hostPin) +
+                                         ", provider " + Short(pin) + ")");
+        }
+    }
+    result.pins = std::move(*pins.value);
+    return R::ok(std::move(result));
+}
+
 Result<std::unique_ptr<NativeProvider>> NativeProvider::Load(
     const Manifest& manifest, const std::filesystem::path& directory,
     const NativeProviderPolicy& policy) {
@@ -193,9 +425,9 @@ Result<std::unique_ptr<NativeProvider>> NativeProvider::Load(
     const auto valid = ValidateNativeManifest(*manifest.provider);
     if (!valid.isOk()) return R::err(valid.code, valid.message);
     if (!policy.enabled) return R::err(ErrorCode::PermissionDenied, "native mods are disabled by this host");
-    if (const auto mismatch = LayoutMismatch(*manifest.provider, policy.publicSymbols.get())) {
-        return R::err(ErrorCode::Unsupported, *mismatch);
-    }
+    // Layout (D4), acesso interno e pins (D13), tudo antes de abrir a DLL.
+    auto preflight = PreflightNativeProvider(manifest, directory, policy);
+    if (!preflight.isOk()) return R::err(preflight.code, preflight.message);
     if (directory.empty()) return R::err(ErrorCode::InvalidArgument, "native mod needs a source directory");
     const std::string* library = nullptr;
 #if defined(_M_X64) || defined(__x86_64__)
@@ -238,6 +470,20 @@ Result<std::unique_ptr<NativeProvider>> NativeProvider::Load(
         }
         instance->mPublicSymbols = policy.publicSymbols;
         instance->mPublicAllowed = PublicSymbolsAllowed(manifest, policy.publicSymbols.get());
+        instance->mInternalAllowed = !manifest.provider->internalAccess.empty();
+        instance->mPatchPins = std::move(preflight.value->pins);
+        if (!manifest.provider->hostFingerprints.empty()) {
+            instance->Warn("provider.host_fingerprints is deprecated (SDK v1 D7/D13): it ties the package to one "
+                           "soh.exe build; use internal_access + host_layout_id + patch_pins");
+        }
+        const auto& problems = preflight.value->pinProblems;
+        for (const auto& problem : problems) instance->Warn("patch pin: " + problem);
+        if (!problems.empty()) {
+            instance->mPinsStale = problems.front() + (problems.size() > 1
+                ? " and " + std::to_string(problems.size() - 1) + " more" : std::string());
+            instance->Warn("every install_patch of this provider will be refused: its patch_pins do not match this "
+                           "host build; rebuild the provider against this host");
+        }
 #ifdef _WIN32
         // Não procurar dependências no CWD/PATH do processo.
         instance->mLibrary = LoadLibraryExW(resolved.value->c_str(), nullptr,
@@ -273,7 +519,7 @@ Result<std::unique_ptr<NativeProvider>> NativeProvider::Load(
         {
             // Os desvios instalados no init ativam juntos quando ele retorna. Init que falha (ou lança) tira os
             // seus antes de fechar o lote, e nenhum chega a rodar.
-            EscapeBatch batch(instance->EscapeHatchAllowed() ? instance->mEscapeHatch.get() : nullptr,
+            EscapeBatch batch(instance->PatchingAllowed() ? instance->mEscapeHatch.get() : nullptr,
                               instance->mOwnerId);
             const bool deferred = batch.Active();
             bool removed = true;
@@ -553,6 +799,64 @@ bool NativeProvider::EscapeHatchAllowed() noexcept {
     return mEscapeAllowed;
 }
 
+bool NativeProvider::PatchingAllowed() noexcept {
+    if (EscapeHatchAllowed()) return true;
+    return mInternalAllowed && mEscapeHatch && mEscapeHatch->install && mEscapeHatch->remove;
+}
+
+void NativeProvider::Warn(const std::string& message) noexcept {
+    try {
+        if (mEscapeHatch && mEscapeHatch->warn) {
+            mEscapeHatch->warn(mOwnerId, message);
+            return;
+        }
+    } catch (...) { /* Cai no stderr. */ }
+    std::fprintf(stderr, "[WARN][%s] %s\n", mOwnerId.c_str(), message.c_str());
+}
+
+// SDK v1 (D13): pelo acesso interno, só desvia endereço que este provider resolveu por nome, com nome desviável na
+// lista do host e pin declarado igual ao do host, e só se todos os pins do pacote batem (as funções do fork andam
+// juntas: um pin divergente, mesmo de função que não é desviada direto, recusa todos). Fora disso: UNSUPPORTED e o
+// motivo no log.
+ShipNativeStatus NativeProvider::CheckPin(uintptr_t target) noexcept {
+    try {
+        const auto named = mResolvedNames.find(target);
+        if (named == mResolvedNames.end()) {
+            Warn("install_patch refused: the target was not resolved by name through resolve_symbol");
+            return SHIP_NATIVE_UNSUPPORTED;
+        }
+        const std::string& name = named->second;
+        if (name.empty()) {
+            Warn("install_patch refused: the target address answers to more than one name (folded function)");
+            return SHIP_NATIVE_UNSUPPORTED;
+        }
+        const std::string hostPin = mEscapeHatch->internalPin ? LowerAscii(mEscapeHatch->internalPin(name)) : "";
+        if (hostPin.empty()) {
+            Warn("install_patch refused: '" + name + "' is not patchable in host list '" +
+                 mEscapeHatch->internalAccess + "'");
+            return SHIP_NATIVE_UNSUPPORTED;
+        }
+        if (!mPinsStale.empty()) {
+            Warn("install_patch refused: '" + name + "': the provider's patch_pins do not match this host build (" +
+                 mPinsStale + "); rebuild the provider against this host");
+            return SHIP_NATIVE_UNSUPPORTED;
+        }
+        const auto declared = mPatchPins.find(name);
+        if (declared == mPatchPins.end()) {
+            Warn("install_patch refused: no pin for '" + name + "' in the provider's patch_pins");
+            return SHIP_NATIVE_UNSUPPORTED;
+        }
+        if (declared->second != hostPin) {
+            Warn("install_patch refused: '" + name + "' changed in this host build (host pin " + Short(hostPin) +
+                 ", provider pin " + Short(declared->second) + "); rebuild the provider against this host");
+            return SHIP_NATIVE_UNSUPPORTED;
+        }
+        return SHIP_NATIVE_OK;
+    } catch (...) {
+        return SHIP_NATIVE_FAILURE;
+    }
+}
+
 ShipNativeStatus SHIP_NATIVE_CALL NativeProvider::GetHostFingerprint(
     void* context, char* output, uint32_t capacity, uint32_t* outputSize) noexcept {
     auto* self = static_cast<NativeProvider*>(context);
@@ -579,9 +883,20 @@ ShipNativeStatus SHIP_NATIVE_CALL NativeProvider::ResolveSymbol(
     if (!self || self->mThread != std::this_thread::get_id()) return SHIP_NATIVE_FAILURE;
     if (address) *address = 0;
     const bool publicPath = self->mPublicAllowed;
+    const bool internalPath = self->mInternalAllowed && self->mEscapeHatch && self->mEscapeHatch->resolve &&
+                              self->mEscapeHatch->internalListed;
     const bool privatePath = self->EscapeHatchAllowed() && self->mEscapeHatch->resolve;
-    if (!publicPath && !privatePath) return SHIP_NATIVE_UNSUPPORTED;
+    if (!publicPath && !internalPath && !privatePath) return SHIP_NATIVE_UNSUPPORTED;
     if (!name || !*name || std::strlen(name) > 512 || !address) return SHIP_NATIVE_INVALID_ARGUMENT;
+    // Nome resolvido fica guardado para o pin do install_patch (D13).
+    // Dois nomes no mesmo endereço (função dobrada) ficam sem nome: o pin não sabe qual fonte vale e recusa.
+    const auto remember = [self, name, address]() noexcept {
+        try {
+            const auto [it, inserted] = self->mResolvedNames.emplace(*address, name);
+            if (!inserted && it->second != name) it->second.clear();
+        } catch (...) { /* Sem nome, o pin recusa o desvio desse endereço. */ }
+        return SHIP_NATIVE_OK;
+    };
     // Público primeiro, só com nome simples: "arquivo.c!Nome" nunca entra pelo layout.
     if (publicPath && !std::strchr(name, '!')) {
         ShipNativeStatus status = SHIP_NATIVE_FAILURE;
@@ -590,16 +905,39 @@ ShipNativeStatus SHIP_NATIVE_CALL NativeProvider::ResolveSymbol(
         } catch (...) {
             status = SHIP_NATIVE_FAILURE;
         }
-        if (status == SHIP_NATIVE_OK && *address) return SHIP_NATIVE_OK;
+        if (status == SHIP_NATIVE_OK && *address) return remember();
         *address = 0;
         // Falha do catálogo não abre o caminho privado; só nome fora dele segue para o hash.
         if (status != SHIP_NATIVE_UNSUPPORTED) return status == SHIP_NATIVE_OK ? SHIP_NATIVE_FAILURE : status;
     }
+    // D13: acesso interno, só para nome da lista do host. Quem confere o par executável/tabela é o host.
+    if (internalPath) {
+        bool listed = false;
+        try {
+            listed = self->mEscapeHatch->internalListed(name);
+        } catch (...) {
+            listed = false;
+        }
+        if (listed) {
+            try {
+                const auto status = self->mEscapeHatch->resolve(name, address);
+                if (status == SHIP_NATIVE_OK && *address) return remember();
+                *address = 0;
+                return status == SHIP_NATIVE_OK ? SHIP_NATIVE_FAILURE : status;
+            } catch (...) {
+                *address = 0;
+                return SHIP_NATIVE_FAILURE;
+            }
+        }
+    }
     if (!privatePath) return SHIP_NATIVE_UNSUPPORTED;
     try {
         const auto status = self->mEscapeHatch->resolve(name, address);
-        if (status != SHIP_NATIVE_OK) *address = 0;
-        return status;
+        if (status != SHIP_NATIVE_OK) {
+            *address = 0;
+            return status;
+        }
+        return remember();
     } catch (...) {
         *address = 0;
         return SHIP_NATIVE_FAILURE;
@@ -611,11 +949,16 @@ ShipNativeStatus SHIP_NATIVE_CALL NativeProvider::InstallPatch(
     auto* self = static_cast<NativeProvider*>(context);
     if (!self || self->mThread != std::this_thread::get_id()) return SHIP_NATIVE_FAILURE;
     if (self->mUnloading) return SHIP_NATIVE_FAILURE;
-    if (!self->EscapeHatchAllowed() || !self->mEscapeHatch->install || !self->mEscapeHatch->remove) {
+    if (!self->PatchingAllowed() || !self->mEscapeHatch->install || !self->mEscapeHatch->remove) {
         return SHIP_NATIVE_UNSUPPORTED;
     }
     if (!target || !detour || !original || !patch) return SHIP_NATIVE_INVALID_ARGUMENT;
     if (self->mPatches.size() >= kMaxPatchesPerProvider) return SHIP_NATIVE_LIMIT;
+    // Fingerprint (depreciado) segue sem pin; o acesso interno exige pin por função.
+    if (!self->EscapeHatchAllowed()) {
+        const auto pinned = self->CheckPin(target);
+        if (pinned != SHIP_NATIVE_OK) return pinned;
+    }
     try {
         self->mPatches.reserve(self->mPatches.size() + 1);
         uint64_t id = 0;
@@ -636,7 +979,7 @@ ShipNativeStatus SHIP_NATIVE_CALL NativeProvider::InstallPatch(
 ShipNativeStatus SHIP_NATIVE_CALL NativeProvider::RemovePatch(void* context, uint64_t patch) noexcept {
     auto* self = static_cast<NativeProvider*>(context);
     if (!self || self->mThread != std::this_thread::get_id()) return SHIP_NATIVE_FAILURE;
-    if (!self->EscapeHatchAllowed()) return SHIP_NATIVE_UNSUPPORTED;
+    if (!self->PatchingAllowed()) return SHIP_NATIVE_UNSUPPORTED;
     const auto found = std::find(self->mPatches.begin(), self->mPatches.end(), patch);
     if (found == self->mPatches.end()) return SHIP_NATIVE_INVALID_ARGUMENT;
     try {

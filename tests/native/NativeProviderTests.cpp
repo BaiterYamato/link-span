@@ -1013,7 +1013,7 @@ int main(int argc, char** argv) {
     Check(!ParseManifestString(ManifestText("test.invalid")+
         "load_phase='pre_game'\n"+ProviderText()).isOk(),
         "pre_game phase is reserved for core extensions");
-    {   // ABI 1.4 (RFC 0029): host_layout_id só em core extension 1.4; fingerprints em 1.3 e 1.4.
+    {   // ABI 1.4 (RFC 0029): host_layout_id em provider 1.4 (D15); fingerprints em core extension 1.3 e 1.4.
         const std::string core = "kind='core_extension'\nload_phase='pre_game'\n";
         const std::string layout = "host_layout_id='" + std::string(64, 'C') + "'\n";
         const auto v14 = ProviderText("provider/module.bin", "1.4");
@@ -1029,8 +1029,9 @@ int main(int argc, char** argv) {
         Check(!ParseManifestString(ManifestText("test.layout") + core +
                                    ProviderText("provider/module.bin", "1.3") + layout).isOk(),
               "host_layout_id requires ABI 1.4");
-        Check(!ParseManifestString(ManifestText("test.layout") + v14 + layout).isOk(),
-              "host_layout_id requires a core extension");
+        // SDK v1 D15: host_layout_id vale para qualquer provider ABI 1.4, não só core extension.
+        Check(ParseManifestString(ManifestText("test.layout") + v14 + layout).isOk(),
+              "host_layout_id is accepted in an ordinary ABI 1.4 provider (D15)");
         for (const auto& bad : std::vector<std::string>{
                  "host_layout_id='xyz'\n", "host_layout_id='" + std::string(63, 'a') + "'\n",
                  "host_layout_id='" + std::string(64, 'g') + "'\n", "host_layout_id=7\n"}) {

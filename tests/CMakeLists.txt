@@ -38,6 +38,15 @@ add_test(NAME native_provider_tests COMMAND native_provider_tests
     $<TARGET_FILE:native_hook_consumer> $<TARGET_FILE:native_escape_fixture>
     $<TARGET_FILE:native_public_fixture>)
 
+# SDK v1 (D13): acesso interno (internal_access + host_layout_id) e pin por função (patch_pins).
+add_library(native_internal_fixture MODULE native/InternalFixture.c)
+target_include_directories(native_internal_fixture PRIVATE "${SHIPLUA_SOURCE_DIR}/include")
+add_executable(native_internal_access_tests native/NativeInternalAccessTests.cpp)
+target_link_libraries(native_internal_access_tests PRIVATE shiplua)
+add_dependencies(native_internal_access_tests native_internal_fixture)
+add_test(NAME native_internal_access_tests COMMAND native_internal_access_tests
+    $<TARGET_FILE:native_internal_fixture>)
+
 add_executable(native_sdk_host native/NativeSdkHost.cpp)
 target_link_libraries(native_sdk_host PRIVATE shiplua)
 add_test(NAME native_independent_mod COMMAND "${Python3_EXECUTABLE}"
@@ -65,6 +74,11 @@ add_executable(manifest_host_tests unit/ManifestHostTests.cpp)
 target_link_libraries(manifest_host_tests PRIVATE shiplua)
 
 add_test(NAME manifest_host_tests COMMAND manifest_host_tests)
+
+# SDK v1 (D13, D15, D17): regras novas do parser.
+add_executable(manifest_sdk_v1_tests unit/ManifestSdkV1Tests.cpp)
+target_link_libraries(manifest_sdk_v1_tests PRIVATE shiplua)
+add_test(NAME manifest_sdk_v1_tests COMMAND manifest_sdk_v1_tests)
 
 add_executable(manifest_discovery_tests unit/ManifestDiscoveryTests.cpp)
 target_link_libraries(manifest_discovery_tests PRIVATE shiplua miniz)

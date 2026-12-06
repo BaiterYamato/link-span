@@ -138,6 +138,9 @@ int main(int argc, char** argv) {
             std::cout << "Valid: " << entrada.string() << " — id=" << resultado.value->id
                       << ", version=" << resultado.value->version << ", engine="
                       << (engine.mode == ShipLua::EngineMode::Extended ? "extended" : "upstream") << '\n';
+            for (const auto& aviso : resultado.value->warnings) {
+                std::cout << "Warning: " << entrada.string() << " — " << aviso << '\n';
+            }
             if (engine.legacyDefault) {
                 std::cout << "Warning: " << entrada.string()
                           << " — no 'engine' key and api below 1.0: the host turns on the extended engine "

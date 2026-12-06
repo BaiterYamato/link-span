@@ -138,6 +138,16 @@ Result<Manifest> ParseTable(const toml::table& table, const std::string& sourceN
         else return Result<Manifest>::err(ErrorCode::InvalidArgument,
             sourceName + ": invalid field 'engine': must be \"upstream\" or \"extended\"");
     }
+    // SDK v1 D17: in TOML a key written after a [table] header belongs to that
+    // table. An engine key placed there would be ignored and silently change the
+    // default engine, so it is refused with the fix.
+    for (const char* section : {"host", "capabilities", "resources", "load", "permissions", "limits", "provider"}) {
+        if (const toml::table* sub = table[section].as_table(); sub && sub->contains("engine")) {
+            return Result<Manifest>::err(ErrorCode::InvalidArgument,
+                sourceName + ": 'engine' is inside [" + section + "]; move engine = \"...\" above the first [table] "
+                "header so it is a top-level key");
+        }
+    }
 
     if (table.contains("provider")) {
         const auto* provider = table["provider"].as_table();
@@ -173,6 +183,14 @@ Result<Manifest> ParseTable(const toml::table& table, const std::string& sourceN
                 std::transform(native.hostLayoutId.begin(), native.hostLayoutId.end(), native.hostLayoutId.begin(),
                                [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
             }
+            else if (key.str() == "internal_access") native.internalAccess = *value;
+            else if (key.str() == "patch_pins") native.patchPins = *value;
+            else if (key.str() == "patch_pins_sha256") {
+                native.patchPinsSha256 = *value;
+                std::transform(native.patchPinsSha256.begin(), native.patchPinsSha256.end(),
+                               native.patchPinsSha256.begin(),
+                               [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
+            }
             else return Result<Manifest>::err(ErrorCode::InvalidArgument,
                 sourceName + ": unknown provider field: " + std::string(key.str()));
         }
@@ -192,10 +210,38 @@ Result<Manifest> ParseTable(const toml::table& table, const std::string& sourceN
         return Result<Manifest>::err(ErrorCode::InvalidArgument,
             sourceName + ": provider.host_fingerprints requires a core_extension with ABI 1.3 or 1.4");
     }
-    if (manifest.provider && !manifest.provider->hostLayoutId.empty() &&
-        (manifest.kind != ModKind::CoreExtension || manifest.provider->abiVersion != "1.4")) {
+    if (manifest.provider && !manifest.provider->hostFingerprints.empty()) {
+        // SDK v1 D13/D7: escape hatch interno, depreciado para mods publicados.
+        manifest.warnings.push_back(
+            "provider.host_fingerprints is deprecated: the package only works on one soh.exe build; use "
+            "internal_access + host_layout_id (+ patch_pins for patches) instead");
+    }
+    // SDK v1 D15: host_layout_id vale para qualquer provider nativo ABI 1.4 (mod ou core_extension).
+    if (manifest.provider && !manifest.provider->hostLayoutId.empty() && manifest.provider->abiVersion != "1.4") {
         return Result<Manifest>::err(ErrorCode::InvalidArgument,
-            sourceName + ": provider.host_layout_id requires a core_extension with ABI 1.4");
+            sourceName + ": provider.host_layout_id requires provider ABI 1.4");
+    }
+    if (manifest.provider && !manifest.provider->internalAccess.empty()) {
+        if (manifest.kind != ModKind::CoreExtension || manifest.loadPhase != ModLoadPhase::PreGame ||
+            manifest.provider->abiVersion != "1.4") {
+            return Result<Manifest>::err(ErrorCode::InvalidArgument,
+                sourceName + ": provider.internal_access requires a pre_game core_extension with ABI 1.4");
+        }
+        if (manifest.provider->hostLayoutId.empty()) {
+            return Result<Manifest>::err(ErrorCode::InvalidArgument,
+                sourceName + ": provider.internal_access requires provider.host_layout_id (the layout id of the "
+                "SDK the provider was built with)");
+        }
+    }
+    if (manifest.provider && (!manifest.provider->patchPins.empty() || !manifest.provider->patchPinsSha256.empty())) {
+        if (manifest.provider->internalAccess.empty()) {
+            return Result<Manifest>::err(ErrorCode::InvalidArgument,
+                sourceName + ": provider.patch_pins requires provider.internal_access");
+        }
+        if (manifest.provider->patchPins.empty() || manifest.provider->patchPinsSha256.empty()) {
+            return Result<Manifest>::err(ErrorCode::InvalidArgument,
+                sourceName + ": provider.patch_pins and provider.patch_pins_sha256 go together");
+        }
     }
 
     if (manifest.kind == ModKind::CoreExtension) {
@@ -353,8 +399,9 @@ EngineResolution ResolveEngineMode(const Manifest& manifest) {
     if (manifest.engine) {
         return { *manifest.engine, false };
     }
+    // SDK v1 D17: "1.0.0-0" é a menor versão 1.0 (SemVer): api ">=1.0.0-alpha.N" conta como 1.0, não como legado.
     const auto range = VersionRange::Parse(manifest.apiRange);
-    if (range.isOk() && range.value->RequiresAtLeast(*SemVersion::Parse("1.0.0").value)) {
+    if (range.isOk() && range.value->RequiresAtLeast(*SemVersion::Parse("1.0.0-0").value)) {
         return { EngineMode::Upstream, false };
     }
     return { EngineMode::Extended, true };

@@ -40,11 +40,22 @@ struct NativeProviderManifest {
     // ABI 1.3 e 1.4: SHA-256 (hex minúsculo) dos executáveis em que a core
     // extension aceita resolver símbolos privados e instalar patches. Vazio =
     // caminho privado indisponível.
+    // SDK v1 (D13): interno e depreciado (D7); o parser aceita com aviso.
     std::vector<std::string> hostFingerprints;
-    // ABI 1.4 (RFC 0029): layout id do SDK (hex minúsculo, 64 dígitos) com que a
-    // core extension foi compilada. Igual ao do host = resolve_symbol atende os
-    // nomes do catálogo público sem fingerprint. Vazio = sem caminho público.
+    // ABI 1.4 (RFC 0029): layout id do SDK (hex minúsculo, 64 dígitos) com que o
+    // provider foi compilado. Igual ao do host = resolve_symbol atende os nomes
+    // do catálogo público sem fingerprint (só core extension). Vazio = sem
+    // caminho público. SDK v1 (D15): aceito em qualquer provider ABI 1.4.
     std::string hostLayoutId;
+    // SDK v1 (D13): nome da lista de acesso interno do host (ex.: "nei-core").
+    // Exige core extension pre_game ABI 1.4 com host_layout_id. Vazio = sem
+    // acesso interno.
+    std::string internalAccess;
+    // SDK v1 (D13): pin por função dos desvios (caminho relativo ao mod, JSON) e
+    // SHA-256 do arquivo. Exigem internal_access; sem pin, nenhum install_patch
+    // passa pelo acesso interno.
+    std::string patchPins;
+    std::string patchPinsSha256;
 };
 
 // In-memory representation of a mod's manifest.toml.
@@ -103,6 +114,9 @@ struct Manifest {
 
     // [limits]
     std::size_t limitActors = 16; // key: actors; 0 disables actor spawning
+
+    // Avisos do parser para o autor (ex.: campo depreciado). Não impedem a carga.
+    std::vector<std::string> warnings;
 };
 
 } // namespace ShipLua
