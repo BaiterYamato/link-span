@@ -10,7 +10,7 @@ O Link-Span é desenvolvido em três repositórios e distribuído por uma págin
 
 ## Fonte de verdade
 
-Cada entrega tem uma definição versionada em `releases/<tag>/release.json`. Ela fixa os commits dos três repositórios, a API, o upstream, o layout, os arquivos de entrada e seus hashes. A versão da distribuição é independente da versão da API: uma correção no host ou em um mod pode gerar outro RC sem mudar a API.
+Cada entrega tem uma definição versionada em `releases/<tag>/release.json`. Ela fixa os commits dos três repositórios, a API, o upstream, o layout portátil (`25059b7c…` na `sdk-v1.0.0`, D4), os arquivos de entrada e seus hashes. A partir do corte estável 1.0, as tags de SDK seguem a convenção `sdk-vX.Y.Z[-alpha.N]` (D7), começando por `sdk-v1.0.0` (escopo OoT 1.0.0 + 14 mods provados; MM fica para fatia própria, D44/D48). A versão da distribuição é independente da versão da API: uma correção no host ou em um mod pode gerar nova entrega sem mudar a API.
 
 O commit do núcleo usado pelo host precisa coincidir com o definido na ficha. O núcleo aprovado pode ser anterior ao commit que registra a documentação da entrega. O avanço de `main` depois do congelamento não altera o candidato.
 
@@ -26,17 +26,17 @@ O commit do núcleo usado pelo host precisa coincidir com o definido na ficha. O
 ```powershell
 # Primeiro, compilar e validar todos os demos nativos da ficha.
 powershell -File tools/release/build-native-examples.ps1 `
-  -Definition releases/oot-0.5.0-rc9/release.json `
+  -Definition releases/sdk-v1.0.0/release.json `
   -ExamplesRoot <checkout-link-span-examples> -SdkCmake <OotNativeSdk.cmake> `
   -Validator <shiplua_manifest_validator.exe> -LayoutHeader <oot_layout_id.h> `
   -HostExecutable <soh.exe> -NativeIncludeRoot <headers-do-core-aprovado> `
   -OutputRoot <pasta-nova-dos-demos>
 
 python tools/release/product_release.py prepare `
-  --definition releases/oot-0.5.0-rc9/release.json `
+  --definition releases/sdk-v1.0.0/release.json `
   --core-repo <checkout-link-span> --host-repo <checkout-Shipwright> `
   --examples-repo <checkout-link-span-examples> `
-  --artifacts <pacotes-verificados-do-RC> --evidence <evidencias-do-RC> `
+  --artifacts <pacotes-verificados-da-release> --evidence <evidencias-da-release> `
   --native-packages <pacotes-dos-demos-nativos> --output <pasta-nova>
 
 python tools/release/product_release.py verify --output <pasta-nova>

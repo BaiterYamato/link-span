@@ -24,7 +24,7 @@ ship.events.on("game.ready", function()
 end)
 ```
 
-These are separate identities: game (`oot`/`mm`), port version, runtime version and Lua API version. API 0.5.0 does not guarantee every experimental feature in the schema is implemented in a given host. Treat the running capability list as the feature-discovery surface.
+These are separate identities: game (`oot`/`mm`), port version, runtime version and Lua API version (`kApiVersion = "1.0.0"` in `sdk-v1.0.0`). API 1.0.0 does not guarantee every optional feature in the schema is implemented in a given host. Treat the running capability list as the feature-discovery surface.
 
 ## Locate the active mods directory
 

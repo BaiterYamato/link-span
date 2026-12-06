@@ -13,7 +13,7 @@ python tools/shipmod.py new --help
 python tools/shipmod.py test --help
 ```
 
-O `--version` do CLI atualmente informa `shipmod 0.1.0-alpha.1`; não é a versão da API Lua (0.5.0).
+O `--version` do CLI atualmente informa `shipmod 0.1.0-alpha.1`; não é a versão da API Lua (`1.0.0`).
 
 ## Crie uma estrutura inicial: `new`
 

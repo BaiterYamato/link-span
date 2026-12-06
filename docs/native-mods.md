@@ -54,12 +54,14 @@ The probe manifest is:
 id = "example.linkspan_sdk_probe"
 name = "Link-Span SDK Probe"
 version = "0.1.0"
-api = ">=0.5.0 <0.6.0"
+api = ">=1.0.0 <2.0.0"
+engine = "upstream"
 entrypoint = "main.lua"
 games = ["oot"]
 
 [provider]
-abi_version = "1.2"
+abi_version = "1.4"
+host_layout_id = "<64-hex LINKSPAN_OOT_LAYOUT_ID>"
 win64 = "provider/linkspan_sdk_probe.dll"
 ```
 
@@ -108,7 +110,7 @@ For a real mod, check all required table callbacks, the runtime version/size bef
 
 `LINKSPAN_OOT_LAYOUT_ID` is a 64-character SHA-256 of a layout table measured by the compiler at build time (`native-sdk/<config>/oot_layout_table.txt`): size and alignment of every struct/union in the C boundary headers (`soh/include`, `soh/soh/native`, `soh/native-sdk/include`, `shiplua/native`) and offset, bits and type of every field of each type they reach, libultraship types included. Paths, compiler version, comments and formatting do not enter; field changes, packing and architecture do. A provider whose `[provider].host_layout_id` differs from the host's layout is disabled before its DLL is loaded, with the reason in the log; a provider without `host_layout_id` is not affected. The eight characters in package names are only a label. Compare the **full** ID in native init. A provider built for a different layout must refuse to initialize; do not edit the ID to bypass that check. Rebuild and repackage against the matching SDK.
 
-A change confined to internal implementation can leave the layout unchanged. From RC11 on, a core extension that declares this layout id in `[provider].host_layout_id` (ABI 1.4) keeps resolving public symbols (`functions.h`, `variables.h`) across such rebuilds. Detours and private symbols still require the exact `[provider].host_fingerprints` SHA-256 of `soh.exe` and a matching `soh.symbols`. Layout identifies the boundary; executable fingerprint identifies binary bytes.
+A change confined to internal implementation can leave the portable layout (`25059b7c…` in `sdk-v1.0.0`) unchanged. A provider or core extension that declares this layout id in `[provider].host_layout_id` (ABI 1.4) keeps resolving public symbols (`functions.h`, `variables.h`) across such rebuilds. For detours (`install_patch`) and internal symbols, SDK 1.0.0 uses `internal_access` paired with `patch_pins` + `patch_pins_sha256` (D13) alongside `host_layout_id` and a matching `soh.symbols`; `[provider].host_fingerprints` is deprecated and kept only as a legacy fallback. Layout identifies the boundary; `patch-pins.json` pins the exact internal functions patched.
 
 ## Build with `OotNativeSdk.cmake`
 

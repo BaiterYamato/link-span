@@ -2,7 +2,7 @@
 
 # Writing Lua mods for Link-Span
 
-Create a mod, test its behavior without a game, then install it in a Link-Span host. This guide targets **Lua API 0.5.0**. The same common API can be used in Shipwright (OoT) and 2Ship2Harkinian (MM); individual features depend on the host's advertised capabilities.
+Create a mod, test its behavior without a game, then install it in a Link-Span host. This guide targets **Lua API 1.0.0** (`kApiVersion = "1.0.0"`). The `sdk-v1.0.0` release targets Shipwright (OoT); 2Ship2Harkinian (MM) remains on the previous line until its follow-up cut. Individual features depend on the host's advertised capabilities.
 
 Start with [hello-world](https://github.com/BaiterYamato/link-span-examples/tree/main/lua/hello-world). Continue with [frame-counter](https://github.com/BaiterYamato/link-span-examples/tree/main/lua/frame-counter) for timers, hotkeys, storage and tests. These examples live in a separate repository and are not bundled with Link-Span. The core's `tests/fixtures/mods/` directories are test fixtures.
 
@@ -26,13 +26,14 @@ Minimal `manifest.toml` for a new mod using the current API:
 id = "community.my_mod"
 name = "My Mod"
 version = "0.1.0"
-api = ">=0.5 <0.6"
+api = ">=1.0.0 <2.0.0"
+engine = "upstream"
 entrypoint = "main.lua"
 ```
 
-All five fields are required, nonempty strings. Choose a stable, unique id; reverse-DNS style is recommended. Omitting `games` means either host. Add `games = ["oot"]` for an OoT-only mod or `games = ["mm"]` for MM only, before any TOML table headers.
+All five required fields (`id`, `name`, `version`, `api`, `entrypoint`) must be nonempty strings. Choose a stable, unique id; reverse-DNS style is recommended. `engine = "upstream"` is the default for `api >= 1.0.0` and keeps Shipwright 9.3.0's unmodified engine active; use `engine = "extended"` only if the mod requires Link-Span's extended engine. Omitting `games` means either host. Add `games = ["oot"]` for an OoT-only mod or `games = ["mm"]` for MM only, before any TOML table headers.
 
-The `api` range describes the Lua API, not the game's version. `>=0.5 <0.6` includes 0.5.0. The basic examples use `>=0.1 <0.6`, and the actor example uses `>=0.4 <0.6`; use a wider range only when you have checked every supported API. A range ending in `<0.5` excludes the current runtime.
+The `api` range describes the Lua API, not the game's version. `>=1.0.0 <2.0.0` targets API 1.0.0 (`kApiVersion`). Use a wider range only when you have checked every supported API. A range ending in `<1.0` (such as `>=0.5 <0.6`) is rejected by a 1.0.0 host and by `shiplua_manifest_validator`.
 
 You can generate a scaffold from the core checkout with `python tools/shipmod.py new my-mod --dir mods --author "Your Name"`. See [shipmod-cli.md](shipmod-cli.md) for the exact options.
 
@@ -354,7 +355,7 @@ An entrypoint error rejects that load. Callback errors are logged and isolated; 
 
 | Symptom | Action |
 | --- | --- |
-| `api` range excludes 0.5.0 | Update to `>=0.5 <0.6` and rebuild the package |
+| `api` range excludes 1.0.0 | Update to `>=1.0.0 <2.0.0` (and declare `engine = "upstream"` or `"extended"`) and rebuild the package |
 | Required capability unavailable | Use a supporting host, or make the enhancement optional and detect it |
 | `permission_denied` from an actor call | Add the corresponding `world.entities.*` grant |
 | Actor `invalid_argument` | Check the host's logical name and transform |

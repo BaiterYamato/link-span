@@ -2,7 +2,7 @@
 
 # Atores para modders
 
-Este guia segue a [RFC 0031](../rfcs/0031-atores-para-mods.md) e a API Lua 0.5.0 (experimental). Comece por [Escrevendo mods Lua](writing-mods.pt-BR.md) para empacotamento e pela [referência do manifesto](manifest.pt-BR.md) para seus campos. Os bindings são comuns aos dois hosts; as capacidades decidem o suporte. Os recursos de ator, save e áudio descritos aqui exigem um host OoT com a RFC 0031; `core.modules` também funciona no MM.
+Este guia segue a [RFC 0031](../rfcs/0031-atores-para-mods.md) e a API Lua 1.0.0 (introduzida na 0.5.0). Comece por [Escrevendo mods Lua](writing-mods.pt-BR.md) para empacotamento e pela [referência do manifesto](manifest.pt-BR.md) para seus campos. Os bindings são comuns aos dois hosts; as capacidades decidem o suporte. Os recursos de ator, save e áudio descritos aqui exigem um host OoT com a RFC 0031; `core.modules` também funciona no MM.
 
 Cada bloco Lua abaixo é um arquivo completo da [fixture actors-guide](../tests/fixtures/mods/actors-guide/). Use o manifesto e o entrypoint dela para executar os exemplos juntos. A fixture exige `actor.events`, `actor.observe`, `actor.health`, `core.save`, `core.modules` e `hooks.bridge`, com as permissões `world.entities.read` e `world.entities.write`. Uma integração opcional deve consultar `ship.capabilities.has` antes de usar o recurso opcional; a fixture os exige para recusar a carga quando faltar suporte.
 

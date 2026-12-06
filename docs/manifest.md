@@ -38,9 +38,9 @@ The runtime resolves the entrypoint inside the mod directory and refuses absolut
 
 `version = "1.2.3"`, `"1.2.3-alpha.1"` and `"1.2.3+build.7"` are examples of full mod versions. Core numbers and numeric prerelease identifiers must not have leading zeroes. The schema's regex is less strict than the C++ SemVer parser; use the compiled validator.
 
-Ranges apply to `api`, host versions and dependency values. The parser supports `=`, `>`, `>=`, `<`, `<=` and a bare version (equality). Space-separated comparisons are combined with AND. Partial versions in comparisons are zero-filled: `>=0.5` means `>=0.5.0`. Keep each operator attached to its version: `>=0.5 <0.6`.
+Ranges apply to `api`, host versions and dependency values. The parser supports `=`, `>`, `>=`, `<`, `<=` and a bare version (equality). Space-separated comparisons are combined with AND. Partial versions in comparisons are zero-filled: `>=1.0` means `>=1.0.0`. Keep each operator attached to its version: `>=1.0.0 <2.0.0`.
 
-It does not implement caret, tilde, wildcard, hyphen or OR ranges (`^`, `~`, `*`, `1.0 - 2.0`, `||`). An empty range is invalid. API 0.5.0 must satisfy every comparator at load time.
+It does not implement caret, tilde, wildcard, hyphen or OR ranges (`^`, `~`, `*`, `1.0 - 2.0`, `||`). An empty range is invalid. Host API `1.0.0` (`kApiVersion`) must satisfy every comparator at load time (and in `shiplua_manifest_validator`).
 
 ## Optional top-level fields
 

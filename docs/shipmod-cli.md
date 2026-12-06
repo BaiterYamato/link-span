@@ -13,7 +13,7 @@ python tools/shipmod.py new --help
 python tools/shipmod.py test --help
 ```
 
-The CLI's `--version` currently reports `shipmod 0.1.0-alpha.1`; this is not the Lua API version (0.5.0).
+The CLI's `--version` currently reports `shipmod 0.1.0-alpha.1`; this is not the Lua API version (`1.0.0`).
 
 ## Create a scaffold: `new`
 
