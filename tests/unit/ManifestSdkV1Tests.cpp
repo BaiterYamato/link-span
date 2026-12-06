@@ -1,6 +1,8 @@
 // SDK v1: regras de manifesto da SDK-V1-NEI-PIN2 (D13, D15, D17), só parser.
 #include <iostream>
+#include <optional>
 #include <string>
+#include <utility>
 
 #include "shiplua/manifest/ManifestParser.h"
 
@@ -124,6 +126,26 @@ int main() {
         Check(Refused(inProvider, "'engine' is inside [provider]"), "D17: engine inside [provider] is refused");
         const auto top = ParseManifestString(Head(">=1.0.0") + "engine = \"extended\"\n[host]\nshipwright='>=9.3'\n");
         Check(top.isOk() && top.value->engine == EngineMode::Extended, "D17: top-level engine still works");
+    }
+
+    // SDK-V1-INTEGRATE2 (D22/N1): qualquer tabela conta, conhecida ou não, em qualquer profundidade, com a mesma
+    // mensagem (antes [metadata] passava calado como upstream e [dependencies] dava "invalid range").
+    {
+        const std::pair<std::string, std::string> cases[] = {
+            { "[metadata]\nengine = \"extended\"\n", "metadata" },
+            { "[mod]\nengine = \"extended\"\n", "mod" },
+            { "[dependencies]\nengine = \"extended\"\n", "dependencies" },
+            { "[metadata.extra]\nengine = \"extended\"\n", "metadata.extra" },
+            { "[[blocks]]\nengine = \"extended\"\n", "blocks" },
+            { "info = { engine = \"extended\" }\n", "info" },
+        };
+        for (const auto& [text, section] : cases) {
+            const auto parsed = ParseManifestString(Head(">=1.0.0") + text);
+            Check(Refused(parsed, "'engine' is inside [" + section + "]"),
+                  "N1: engine inside [" + section + "] is refused with the D17 message: " + parsed.message);
+        }
+        const auto other = ParseManifestString(Head(">=1.0.0") + "[metadata]\nmotor = \"extended\"\n");
+        Check(other.isOk() && other.value->engine == std::nullopt, "N1: unrelated key in an unknown table is ignored");
     }
 
     if (failures) {

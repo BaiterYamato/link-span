@@ -75,6 +75,28 @@ std::string ReadRequiredString(const toml::table& table, std::string_view key,
     return {};
 }
 
+// SDK v1 D17 (D22/N1): first table below the top level, at any depth and including arrays of tables and inline
+// tables, that holds an `engine` key; empty when none does. Returns its dotted name for the error message.
+std::string FindNestedEngine(const toml::table& table, const std::string& path) {
+    for (const auto& [key, node] : table) {
+        const std::string name = path.empty() ? std::string(key.str()) : path + "." + std::string(key.str());
+        const auto inspect = [&name](const toml::table& sub) -> std::string {
+            if (sub.contains("engine")) return name;
+            return FindNestedEngine(sub, name);
+        };
+        if (const auto* sub = node.as_table()) {
+            if (auto found = inspect(*sub); !found.empty()) return found;
+        } else if (const auto* list = node.as_array()) {
+            for (const auto& item : *list) {
+                if (const auto* entry = item.as_table()) {
+                    if (auto found = inspect(*entry); !found.empty()) return found;
+                }
+            }
+        }
+    }
+    return {};
+}
+
 Result<Manifest> ParseTable(const toml::table& table, const std::string& sourceName) {
     Manifest manifest;
 
@@ -140,13 +162,12 @@ Result<Manifest> ParseTable(const toml::table& table, const std::string& sourceN
     }
     // SDK v1 D17: in TOML a key written after a [table] header belongs to that
     // table. An engine key placed there would be ignored and silently change the
-    // default engine, so it is refused with the fix.
-    for (const char* section : {"host", "capabilities", "resources", "load", "permissions", "limits", "provider"}) {
-        if (const toml::table* sub = table[section].as_table(); sub && sub->contains("engine")) {
-            return Result<Manifest>::err(ErrorCode::InvalidArgument,
-                sourceName + ": 'engine' is inside [" + section + "]; move engine = \"...\" above the first [table] "
-                "header so it is a top-level key");
-        }
+    // default engine, so it is refused with the fix. Any table counts, known or
+    // not (e.g. [metadata], [dependencies]), so the message is always this one.
+    if (const auto section = FindNestedEngine(table, {}); !section.empty()) {
+        return Result<Manifest>::err(ErrorCode::InvalidArgument,
+            sourceName + ": 'engine' is inside [" + section + "]; move engine = \"...\" above the first [table] "
+            "header so it is a top-level key");
     }
 
     if (table.contains("provider")) {

@@ -68,6 +68,27 @@ def api_requires_v1(api: object) -> bool:
     return False
 
 
+def nested_engine_table(data: dict, path: str = "") -> str:
+    """Dotted name of the first table below the top level, at any depth (arrays of
+    tables and inline tables included), that holds an ``engine`` key; "" if none.
+
+    Same walk as the core's ``FindNestedEngine`` (ManifestParser.cpp, SDK v1 D17/D22 N1):
+    keys in sorted order, a table before its subtables.
+    """
+    for key in sorted(data):
+        value = data[key]
+        name = f"{path}.{key}" if path else key
+        for table in value if isinstance(value, list) else [value]:
+            if not isinstance(table, dict):
+                continue
+            if "engine" in table:
+                return name
+            found = nested_engine_table(table, name)
+            if found:
+                return found
+    return ""
+
+
 def check_engine(data: dict) -> list[tuple[str, str, str]]:
     """Checks the SDK v1 engine key: its value and that it is a top-level key.
 
@@ -77,12 +98,11 @@ def check_engine(data: dict) -> list[tuple[str, str, str]]:
     documented ones (D1).
     """
     checks: list[tuple[str, str, str]] = []
-    for section, value in data.items():
-        tables = value if isinstance(value, list) else [value]
-        if any(isinstance(table, dict) and "engine" in table for table in tables):
-            checks.append(("falha", "Engine",
-                           f"'engine' is inside [{section}]; move engine = \"...\" above the first [table] "
-                           "header so it is a top-level key"))
+    section = nested_engine_table(data)
+    if section:
+        checks.append(("falha", "Engine",
+                       f"'engine' is inside [{section}]; move engine = \"...\" above the first [table] "
+                       "header so it is a top-level key"))
     if "engine" in data:
         engine = data["engine"]
         if not isinstance(engine, str) or engine not in ENGINE_VALUES:

@@ -144,7 +144,10 @@ Result<std::filesystem::path> ResolveLibrary(const std::filesystem::path& root,
     if (inside.empty() || *inside.begin() == "..") {
         return R::err(ErrorCode::PermissionDenied, "native library must stay inside the mod directory");
     }
-    return R::ok(absolute);
+    // SDK-V1-INTEGRATE2 (D22/S3): devolve o caminho canônico, o mesmo da contenção acima. Quem usa o resultado
+    // (authorize, LoadLibraryExW, leitura do patch_pins) não passa de novo pela junção ancestral, então trocar o alvo
+    // dela depois desta checagem não muda o arquivo aberto.
+    return R::ok(canonicalLibrary);
 }
 
 // SDK v1 (D13): SHA-256 do arquivo de pins (FIPS 180-4), sem depender de biblioteca do host.
@@ -954,8 +957,9 @@ ShipNativeStatus SHIP_NATIVE_CALL NativeProvider::InstallPatch(
     }
     if (!target || !detour || !original || !patch) return SHIP_NATIVE_INVALID_ARGUMENT;
     if (self->mPatches.size() >= kMaxPatchesPerProvider) return SHIP_NATIVE_LIMIT;
-    // Fingerprint (depreciado) segue sem pin; o acesso interno exige pin por função.
-    if (!self->EscapeHatchAllowed()) {
+    // Fingerprint (depreciado) segue sem pin; o acesso interno exige pin por função, mesmo com fingerprint válido
+    // (SDK-V1-INTEGRATE2, D22/N4: declarar os dois não escapa do D20).
+    if (self->mInternalAllowed || !self->EscapeHatchAllowed()) {
         const auto pinned = self->CheckPin(target);
         if (pinned != SHIP_NATIVE_OK) return pinned;
     }

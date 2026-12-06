@@ -509,6 +509,21 @@ class EngineKeyTests(unittest.TestCase):
         data = self.manifest(tail='[[dependencies]]\nid = "x"\nengine = "upstream"\n')
         self.assertIn("falha", self.engine_status(data))
 
+    def test_engine_in_any_table_matches_the_core(self) -> None:
+        # SDK-V1-INTEGRATE2 (D22/N1): same cases and message as ManifestSdkV1Tests.cpp.
+        cases = (('[metadata]\nengine = "extended"\n', "metadata"),
+                 ('[mod]\nengine = "extended"\n', "mod"),
+                 ('[dependencies]\nengine = "extended"\n', "dependencies"),
+                 ('[metadata.extra]\nengine = "extended"\n', "metadata.extra"),
+                 ('[[blocks]]\nengine = "extended"\n', "blocks"),
+                 ('info = { engine = "extended" }\n', "info"))
+        for tail, section in cases:
+            with self.subTest(section=section):
+                checks = [c for c in shipmod.check_engine(self.manifest(tail=tail)) if c[1] == "Engine"]
+                self.assertEqual(checks[0][0], "falha")
+                self.assertIn(f"'engine' is inside [{section}]", checks[0][2])
+        self.assertEqual(self.engine_status(self.manifest(tail='[metadata]\nmotor = "extended"\n')), ["ok"])
+
     def test_default_follows_api(self) -> None:
         self.assertEqual(self.engine_status(self.manifest(api=">=1.0 <2.0")), ["ok"])
         self.assertEqual(self.engine_status(self.manifest(api=">=1.0.0-alpha.1 <2.0.0")), ["ok"])
