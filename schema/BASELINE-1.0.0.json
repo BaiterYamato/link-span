@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "release_tag": "sdk-v1.0.0",
+  "api_version": "1.0.0",
+  "native_abi": "1.4",
+  "layout_id_oot": "25059b7ca99130c28e83f99f08db451a752ecee3d5a5bf0e2341b9ca18dc2ae1",
+  "upstream_base": {
+    "oot": {
+      "name": "Shipwright 9.3.0",
+      "commit": "ecd889c2",
+      "libultraship_commit": "62e973ae"
+    }
+  },
+  "schemas": {
+    "schema/api.yml": "3a82e4037ae33c579d196945d8b33942639ad65da52526e31ee7712b5e09ac9c",
+    "schema/capabilities.yml": "7abdf3fad75ebbfc85fd11ab0bbee0262139cac79f29628153ab0101af600f51",
+    "schema/events.yml": "5234b6fc14f9c9f7487240b0534effce67733b5cad7407aabf61244f669d9de3",
+    "schema/manifest.schema.json": "3fc486cc279b4088b32e09f7c82739b989f5265309121d3300b78ffa025b5e48"
+  },
+  "generated_contracts": {
+    "generated/docs/api-reference.md": "58931c82bd1e1905fe2ac6b580c3e5f86f297b347970a9ffeaa788dee8218836",
+    "generated/docs/api-reference.pt-BR.md": "df80fec7af5e948efc13619369200f39a74a0a11b8effd4f2d61b97ea91a9b2f",
+    "generated/docs/compatibility-matrix.md": "ee27347a4d20f91da284ed14cd70fc77dfe385de261ac62961eb5c2f4acf1ea4",
+    "generated/include/shiplua/generated/ApiBindings.h": "f6f8502eb876bb77633f493026c1d401cfb21a2c6ae77ed606903bf83ecb5871",
+    "generated/lua/shiplua.lua": "e04a7fde94ff2a7476288bdaf5d8de4a89a84fe10f778b07b860b24356edb16b",
+    "generated/lua/shiplua_mock.lua": "d4e27982d40a4fdd9e7d2feaf66ffd24712a8782992c53f106bc087c1771d9bf",
+    "generated/lua/shiplua_validate.lua": "eb86bbdf25f334a86a32c1c2a9ad32749f30a8201cc73db0ba315b8c56ccf807",
+    "generated/tests/api_contract.lua": "f572fd254346f9e2efd6db41ff5e0e708bef38c4aa46c540f8b8d6934199b280",
+    "generated/tests/mock_contract.lua": "0627a0456a49385adf8dd59b9beb65013e983fe75e43cfc3c7928190c49e7dd1"
+  }
+}
