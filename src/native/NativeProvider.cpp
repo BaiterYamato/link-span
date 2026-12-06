@@ -98,34 +98,50 @@ bool ValidPath(const std::string& text) {
     return !path.has_root_path();
 }
 
+// SDK v1 (D9): a pasta acima da raiz do mod pode passar por junção/link (instalação num drive mapeado, pasta do jogo
+// ligada a outro disco); isso é do usuário, não do mod. A raiz e tudo abaixo dela continuam sem links/reparse points,
+// e a comparação de contenção usa os caminhos canônicos.
 Result<std::filesystem::path> ResolveLibrary(const std::filesystem::path& root,
                                             const std::string& relative) {
+    using R = Result<std::filesystem::path>;
     std::error_code error;
-    const auto absolute = std::filesystem::absolute(root / relative, error).lexically_normal();
-    if (error) return Result<std::filesystem::path>::err(ErrorCode::InvalidArgument, error.message());
-    // Inspecionar também os ancestrais da raiz: canonical() esconderia junctions.
-    auto current = absolute.root_path();
-    for (const auto& part : absolute.relative_path()) {
-        current /= part;
-        const auto status = std::filesystem::symlink_status(current, error);
+    auto base = std::filesystem::absolute(root, error).lexically_normal();
+    if (error) return R::err(ErrorCode::InvalidArgument, error.message());
+    if (!base.has_filename() && base.has_relative_path()) base = base.parent_path(); // "mod/" -> "mod"
+    const auto absolute = (base / relative).lexically_normal();
+    const auto canonicalRoot = std::filesystem::canonical(base, error);
+    if (error) return R::err(ErrorCode::InvalidArgument, "native library path does not exist");
+    auto current = base;
+    const auto inspect = [&](const std::filesystem::path& path) -> std::optional<R> {
+        const auto status = std::filesystem::symlink_status(path, error);
         if (error || !std::filesystem::exists(status)) {
-            return Result<std::filesystem::path>::err(ErrorCode::InvalidArgument,
-                                                       "native library path does not exist");
+            return R::err(ErrorCode::InvalidArgument, "native library path does not exist");
         }
         bool link = std::filesystem::is_symlink(status);
 #ifdef _WIN32
-        const auto attributes = GetFileAttributesW(current.c_str());
+        const auto attributes = GetFileAttributesW(path.c_str());
         link = link || attributes == INVALID_FILE_ATTRIBUTES ||
                (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
 #endif
-        if (link) return Result<std::filesystem::path>::err(
-            ErrorCode::PermissionDenied, "native library path cannot contain links/reparse points");
+        if (link) return R::err(ErrorCode::PermissionDenied,
+                                "native library path cannot contain links/reparse points");
+        return std::nullopt;
+    };
+    if (auto failure = inspect(current)) return *failure;
+    for (const auto& part : absolute.lexically_relative(base)) {
+        if (part.empty() || part == ".") continue;
+        current /= part;
+        if (auto failure = inspect(current)) return *failure;
     }
     if (!std::filesystem::is_regular_file(absolute, error) || error) {
-        return Result<std::filesystem::path>::err(ErrorCode::InvalidArgument,
-                                                   "native library must be a regular file");
+        return R::err(ErrorCode::InvalidArgument, "native library must be a regular file");
     }
-    return Result<std::filesystem::path>::ok(absolute);
+    const auto canonicalLibrary = std::filesystem::canonical(absolute, error);
+    const auto inside = error ? std::filesystem::path() : canonicalLibrary.lexically_relative(canonicalRoot);
+    if (inside.empty() || *inside.begin() == "..") {
+        return R::err(ErrorCode::PermissionDenied, "native library must stay inside the mod directory");
+    }
+    return R::ok(absolute);
 }
 
 struct Writer {

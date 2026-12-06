@@ -1,4 +1,5 @@
 #include <chrono>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -7,6 +8,7 @@
 #include <stdexcept>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include <miniz.h>
 #include "shiplua/host/ModHost.h"
@@ -14,6 +16,7 @@
 #include "shiplua/native/NativeDiagnostics.h"
 #ifdef _WIN32
 #include <windows.h>
+#include <winioctl.h>
 #else
 #include <dlfcn.h>
 #endif
@@ -75,6 +78,46 @@ bool IsLibraryLoaded(const fs::path& path) {
     return true;
 #endif
 }
+#ifdef _WIN32
+// Junção NTFS (mount point) sem cmd nem privilégio de symlink. Remover com RemoveJunction: apaga só o link.
+bool MakeJunction(const fs::path& link, const fs::path& target) {
+    std::error_code error;
+    if (!fs::create_directory(link, error) || error) return false;
+    const std::wstring print = fs::absolute(target).lexically_normal().wstring();
+    const std::wstring substitute = L"\\??\\" + print;
+    const size_t pathBytes = (substitute.size() + 1 + print.size() + 1) * sizeof(wchar_t);
+    std::vector<unsigned char> buffer(16 + pathBytes, 0);
+    auto put16 = [&](size_t offset, size_t value) {
+        buffer[offset] = static_cast<unsigned char>(value & 0xFF);
+        buffer[offset + 1] = static_cast<unsigned char>((value >> 8) & 0xFF);
+    };
+    const DWORD tag = IO_REPARSE_TAG_MOUNT_POINT;
+    std::memcpy(buffer.data(), &tag, sizeof(tag));
+    put16(4, 8 + pathBytes);                                       // ReparseDataLength
+    put16(8, 0);                                                   // SubstituteNameOffset
+    put16(10, substitute.size() * sizeof(wchar_t));                // SubstituteNameLength
+    put16(12, (substitute.size() + 1) * sizeof(wchar_t));          // PrintNameOffset
+    put16(14, print.size() * sizeof(wchar_t));                     // PrintNameLength
+    std::memcpy(buffer.data() + 16, substitute.c_str(), substitute.size() * sizeof(wchar_t));
+    std::memcpy(buffer.data() + 16 + (substitute.size() + 1) * sizeof(wchar_t), print.c_str(),
+                print.size() * sizeof(wchar_t));
+    HANDLE handle = CreateFileW(link.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+                                FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (handle == INVALID_HANDLE_VALUE) {
+        RemoveDirectoryW(link.c_str());
+        return false;
+    }
+    DWORD returned = 0;
+    const bool ok = DeviceIoControl(handle, FSCTL_SET_REPARSE_POINT, buffer.data(),
+                                    static_cast<DWORD>(buffer.size()), nullptr, 0, &returned, nullptr) != 0;
+    CloseHandle(handle);
+    if (!ok) RemoveDirectoryW(link.c_str());
+    return ok;
+}
+void RemoveJunction(const fs::path& link) {
+    RemoveDirectoryW(link.c_str());
+}
+#endif
 }
 
 int main(int argc, char** argv) {
@@ -912,6 +955,45 @@ int main(int argc, char** argv) {
                 std::cout << "Symlink test skipped: OS denied creating the fixture (" << error.message() << ").\n";
             }
         }
+#ifdef _WIN32
+        {   // SDK v1 (D9): junção acima da raiz do mod é aceita; junção na raiz ou dentro do mod continua recusada.
+            const auto real = root / ("junction-real-" + game);
+            const auto via = root / ("junction-via-" + game);
+            MakeMod(real / "mod", argv[1], "test.native");
+            MakeMod(real / "inner", argv[1], "test.native");
+            fs::rename(real / "inner/provider", real / "inner/provider-real");
+            const bool viaMade = MakeJunction(via, real);
+            const bool innerMade = MakeJunction(real / "inner/provider", real / "inner/provider-real");
+            const bool rootMade = MakeJunction(real / "linked-root", real / "mod");
+            Check(viaMade && innerMade && rootMade, "create junction fixtures");
+            if (viaMade) {
+                ModHost host(context, {}, policy);
+                const auto result = host.LoadModFromDirectory((via / "mod").string());
+                Check(result.isOk(), "accept native mod whose path goes through a junction: " + result.message);
+                if (result.isOk()) {
+                    Run(host, "test.native", "assert(require('ship').native.call('echo','junction')=='junction')");
+                    Check(host.UnloadMod("test.native").isOk(), "unload mod loaded through a junction");
+                }
+                const auto direct = NativeProvider::Load(
+                    *ParseManifestString(ManifestText("test.native") + ProviderText()).value, via / "mod", policy);
+                Check(direct.isOk(), "provider load through a junction ancestor");
+            }
+            if (innerMade) {
+                ModHost host(context, {}, policy);
+                const auto result = host.LoadModFromDirectory((real / "inner").string());
+                Check(result.code == ErrorCode::PermissionDenied, "reject junction inside the mod");
+                RemoveJunction(real / "inner/provider");
+            }
+            if (rootMade) {
+                ModHost host(context, {}, policy);
+                const auto result = host.LoadModFromDirectory((real / "linked-root").string());
+                Check(result.code == ErrorCode::PermissionDenied, "reject junction as the mod root");
+                RemoveJunction(real / "linked-root");
+            }
+            if (viaMade) RemoveJunction(via);
+            Check(service.initialized == service.shutdown, "junction providers shut down");
+        }
+#endif
     }
     for (const std::string path : {"../escape.dll", "/absolute.dll", "C:/evil.dll", "a/../../evil.dll", "a\\evil.dll", "a/./evil.dll"}) {
         Check(!ParseManifestString(ManifestText("test.invalid")+ProviderText(path)).isOk(), "reject path " + path);

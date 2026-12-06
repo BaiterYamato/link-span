@@ -223,7 +223,7 @@ executável declarado no manifesto e ao limite de 1024 patches por provider.
 
 Construtores de DLL/SO e `DllMain` executam no mapeamento, antes de `ShipNative_Query` e da validação de ABI. Dependências transitivas também são código confiado. Providers herdam o acesso ao SO do processo; não há sandbox de processo nem isolamento de erros de memória, loops ou crashes. A política não impede um processo local de trocar o arquivo entre aprovação e carga.
 
-O loader exige que o caminho da biblioteca permaneça dentro do mod e recusa traversal e links/reparse points. Windows usa lookup local/system; POSIX usa `RTLD_LOCAL`. Isso reduz erros de carga; não contém código malicioso. Não prometa hot reload com referências ativas nem transformação arbitrária do motor pela ABI genérica.
+O loader exige que o caminho da biblioteca permaneça dentro do mod e recusa traversal e links/reparse points na pasta do mod e abaixo dela. Pastas acima da pasta do mod podem ser junções ou links (por exemplo, a pasta do jogo em outro drive); a contenção é conferida nos caminhos canônicos. Windows usa lookup local/system; POSIX usa `RTLD_LOCAL`. Isso reduz erros de carga; não contém código malicioso. Não prometa hot reload com referências ativas nem transformação arbitrária do motor pela ABI genérica.
 
 ## Consultas de itens do randomizer OoT
 
