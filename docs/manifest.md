@@ -52,6 +52,18 @@ It does not implement caret, tilde, wildcard, hyphen or OR ranges (`^`, `~`, `*`
 | `requires_both_games` | Boolean | `false`; `true` requires assets for both games |
 | `kind` | `"mod"` / `"core_extension"` | `"mod"`; use this default for Lua-only mods |
 | `load_phase` | `"runtime"` / `"pre_game"` | `"runtime"`; `pre_game` is reserved for core extensions |
+| `engine` | `"upstream"` / `"extended"` | Omitted: `"upstream"` if `api` requires >= 1.0; `"extended"` with a host warning if `api` is below 1.0 (legacy) |
+
+### `engine` (SDK v1)
+
+`engine` says which game engine the mod needs:
+
+- `"upstream"`: the mod runs on the unmodified game engine. Use it for cosmetic, UI, audio and asset mods.
+- `"extended"`: the mod needs the Link-Span extended engine (wider limits and the extended substrate).
+
+The host turns the extended engine on at boot only if **at least one loaded mod** resolves to `"extended"`. Otherwise the log keeps `Link-Span: motor do upstream`. Rejected mods, mods that fail to load, SDK tools and loose `.o2r` files never count. The choice is made once per session.
+
+Without the key, `api` decides. A mod whose `api` requires 1.0 or later (for example `>=1.0 <2.0`) resolves to `"upstream"`. A legacy mod (`api` below 1.0, for example `>=0.5.0 <0.6.0`) resolves to `"extended"`, so current mods keep their behavior; the host logs a warning asking for the key, and the validator prints the same warning. Any other value (wrong case, empty, a number) is rejected: `invalid field 'engine': must be "upstream" or "extended"`.
 
 `games = ["oot", "mm"]` means the mod supports either host; it does not require both installations. `requires_both_games = true` is a separate hard requirement. The launcher rejects a dual-world mod with only one game's assets (exit 8), and the host also checks game availability. Put these top-level fields **before** table headers: a field written after `[capabilities]` belongs to that table until the next header.
 

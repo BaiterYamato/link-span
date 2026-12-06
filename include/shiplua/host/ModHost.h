@@ -25,7 +25,12 @@ struct ModLoadReport {
     std::map<std::string, std::filesystem::path> loadedDirectories; // id → pasta de onde o mod carregou
     std::map<std::string, std::string> rejected;
     std::vector<std::string> toolIds; // RFC 0032: ferramentas do SDK, fora de loadedIds
+    // SDK v1 D1: motor resolvido de cada id em loadedIds (chave engine ou padrão pela api).
+    std::map<std::string, EngineResolution> engines;
 };
+
+// SDK v1 D1: quantos ids de loadedIds resolveram para o motor estendido. Ferramentas não contam.
+std::size_t CountExtendedEngineMods(const ModLoadReport& report);
 
 // Owns a collection of loaded mods, each running in its own isolated
 // LuaRuntime (separate lua_State per mod). Keyed by manifest id.

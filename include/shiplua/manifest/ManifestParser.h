@@ -21,4 +21,11 @@ Result<Manifest> ParseManifestString(const std::string& toml,
 // reported as ErrorCode::InvalidArgument.
 Result<Manifest> ParseManifestFile(const std::string& path);
 
+// SDK v1 D1: engine the host must run for this mod.
+// - `engine` declared: that value.
+// - not declared and `api` requires >= 1.0: Upstream.
+// - not declared and `api` below 1.0 (legacy): Extended, with legacyDefault =
+//   true so the host can warn (pre-v1 mods keep today's behavior until rebuilt).
+EngineResolution ResolveEngineMode(const Manifest& manifest);
+
 } // namespace ShipLua

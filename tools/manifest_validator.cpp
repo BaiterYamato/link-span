@@ -29,6 +29,11 @@ std::string MensagemParaAutor(ShipLua::ErrorCode code, const std::string& detalh
         return "missing required field" +
                (fields == std::string::npos ? std::string{} : ": " + detalhe.substr(fields));
     }
+    // SDK v1 D1: a chave engine leva o motivo, para o autor ver os valores aceitos.
+    const auto invalidEngine = detalhe.find("invalid field 'engine'");
+    if (invalidEngine != std::string::npos) {
+        return detalhe.substr(invalidEngine);
+    }
     const auto invalidField = detalhe.find("invalid field '");
     if (invalidField != std::string::npos) {
         const auto begin = invalidField + 15;
@@ -129,8 +134,15 @@ int main(int argc, char** argv) {
         const std::filesystem::path entrada(argv[i]);
         auto resultado = ValidarEntrada(entrada);
         if (resultado.isOk()) {
+            const auto engine = ShipLua::ResolveEngineMode(*resultado.value);
             std::cout << "Valid: " << entrada.string() << " — id=" << resultado.value->id
-                      << ", version=" << resultado.value->version << '\n';
+                      << ", version=" << resultado.value->version << ", engine="
+                      << (engine.mode == ShipLua::EngineMode::Extended ? "extended" : "upstream") << '\n';
+            if (engine.legacyDefault) {
+                std::cout << "Warning: " << entrada.string()
+                          << " — no 'engine' key and api below 1.0: the host turns on the extended engine "
+                             "for compatibility; declare engine = \"upstream\" or \"extended\"\n";
+            }
         } else {
             todosValidos = false;
             std::cerr << "Invalid: " << entrada.string() << " — "

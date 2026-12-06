@@ -52,6 +52,18 @@ Não implementa faixas caret, tilde, wildcard, hífen ou OR (`^`, `~`, `*`, `1.0
 | `requires_both_games` | Booleano | `false`; `true` exige assets dos dois jogos |
 | `kind` | `"mod"` / `"core_extension"` | `"mod"`; use esse padrão para mods só Lua |
 | `load_phase` | `"runtime"` / `"pre_game"` | `"runtime"`; `pre_game` é reservado para core extensions |
+| `engine` | `"upstream"` / `"extended"` | Omitido: `"upstream"` se `api` exige >= 1.0; `"extended"` com aviso do host se `api` é abaixo de 1.0 (legado) |
+
+### `engine` (SDK v1)
+
+`engine` diz de qual motor do jogo o mod precisa:
+
+- `"upstream"`: o mod roda no motor do jogo sem alterações. Use em mods cosméticos, de interface, áudio e assets.
+- `"extended"`: o mod precisa do motor estendido do Link-Span (limites maiores e o substrato estendido).
+
+O host liga o motor estendido no boot só se **ao menos um mod carregado** resolver para `"extended"`. Caso contrário o log mantém `Link-Span: motor do upstream`. Mods rejeitados, mods que falham ao carregar, ferramentas do SDK e `.o2r` soltos nunca contam. A escolha vale para a sessão inteira.
+
+Sem a chave, quem decide é `api`. Mod cuja `api` exige 1.0 ou mais (por exemplo `>=1.0 <2.0`) resolve para `"upstream"`. Mod legado (`api` abaixo de 1.0, por exemplo `>=0.5.0 <0.6.0`) resolve para `"extended"`, para os mods atuais manterem o comportamento; o host registra um aviso pedindo a chave, e o validador imprime o mesmo aviso. Qualquer outro valor (maiúscula, vazio, número) é recusado: `invalid field 'engine': must be "upstream" or "extended"`.
 
 `games = ["oot", "mm"]` significa que o mod suporta qualquer host; não exige as duas instalações. `requires_both_games = true` é um requisito obrigatório separado. O launcher rejeita um mod dual-world quando só há assets de um jogo (saída 8), e o host também verifica a disponibilidade dos jogos. Coloque esses campos de nível superior **antes** dos cabeçalhos de tabela: um campo após `[capabilities]` pertence a essa tabela até o próximo cabeçalho.
 

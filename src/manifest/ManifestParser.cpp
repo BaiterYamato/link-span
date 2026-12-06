@@ -129,6 +129,15 @@ Result<Manifest> ParseTable(const toml::table& table, const std::string& sourceN
         else return Result<Manifest>::err(ErrorCode::InvalidArgument,
             sourceName + ": load_phase must be 'runtime' or 'pre_game'");
     }
+    // SDK v1 D1: unlike unknown keys, an invalid engine is refused, so a typo
+    // never silently switches the game engine.
+    if (table.contains("engine")) {
+        const auto engine = table["engine"].value<std::string>();
+        if (engine && *engine == "upstream") manifest.engine = EngineMode::Upstream;
+        else if (engine && *engine == "extended") manifest.engine = EngineMode::Extended;
+        else return Result<Manifest>::err(ErrorCode::InvalidArgument,
+            sourceName + ": invalid field 'engine': must be \"upstream\" or \"extended\"");
+    }
 
     if (table.contains("provider")) {
         const auto* provider = table["provider"].as_table();
@@ -338,6 +347,17 @@ Result<Manifest> ParseManifestFile(const std::string& path) {
                                      "failed to read manifest file '" + path + "'");
     }
     return ParseManifestString(contents.str(), path);
+}
+
+EngineResolution ResolveEngineMode(const Manifest& manifest) {
+    if (manifest.engine) {
+        return { *manifest.engine, false };
+    }
+    const auto range = VersionRange::Parse(manifest.apiRange);
+    if (range.isOk() && range.value->RequiresAtLeast(*SemVersion::Parse("1.0.0").value)) {
+        return { EngineMode::Upstream, false };
+    }
+    return { EngineMode::Extended, true };
 }
 
 } // namespace ShipLua

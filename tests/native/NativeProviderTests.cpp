@@ -611,6 +611,11 @@ int main(int argc, char** argv) {
             makePublic("hashonly", "1.4", otherLayout + pinned, argv[12]);
             makePublic("legacy", "1.3", {}, argv[12]);
             makePublic("old", "1.4", layoutLine, argv[11]);
+            // SDK v1 (D4): id divergente desliga o mod antes da DLL. A biblioteca inválida prova que LoadLibrary
+            // nem é tentado: a falha tem de ser a do layout.
+            makePublic("otherbin", "1.4", otherLayout, argv[12]);
+            std::ofstream(publicRoot / "otherbin/provider/module.bin", std::ios::binary | std::ios::trunc)
+                << "not a library";
             {
                 ModHost host(context, {}, publicPolicy);
                 Check(host.LoadModFromDirectory((publicRoot / "only").string()).isOk(), "public-only provider loads");
@@ -621,11 +626,21 @@ int main(int argc, char** argv) {
                 report(host, "mixed", "fn=0:2000 var=0:3000 qual=0:5000 priv=0:4000 miss=2:0 ins=0");
                 Check(installs == 1, "fingerprint authorizes the patch on a public address");
                 Check(host.UnloadMod("test.public.mixed").isOk() && removes == 1, "mixed unload removes its patch");
-                Check(host.LoadModFromDirectory((publicRoot / "other").string()).isOk(), "other layout still loads");
-                report(host, "other", "fn=2:0 var=2:0 qual=2:0 priv=2:0 miss=2:0 ins=2");
                 const auto lookups = publicLookups;
-                Check(host.LoadModFromDirectory((publicRoot / "hashonly").string()).isOk(), "hash-only 1.4 loads");
-                report(host, "hashonly", "fn=2:0 var=2:0 qual=0:5000 priv=0:4000 miss=2:0 ins=1");
+                const auto installsBefore = installs;
+                const auto other = host.LoadModFromDirectory((publicRoot / "other").string());
+                Check(!other.isOk() && other.message.find("host_layout_id") != std::string::npos &&
+                          other.message.find("disabled before loading its library") != std::string::npos &&
+                          !host.IsLoaded("test.public.other"),
+                      "other layout is disabled with a clear reason");
+                Check(!IsLibraryLoaded(publicRoot / "other/provider/module.bin"), "other layout never maps the DLL");
+                const auto otherBin = host.LoadModFromDirectory((publicRoot / "otherbin").string());
+                Check(!otherBin.isOk() && otherBin.message.find("host_layout_id") != std::string::npos,
+                      "layout check runs before LoadLibrary");
+                const auto hashOnly = host.LoadModFromDirectory((publicRoot / "hashonly").string());
+                Check(!hashOnly.isOk() && hashOnly.message.find("host_layout_id") != std::string::npos &&
+                          installs == installsBefore,
+                      "hash pin does not override a divergent layout");
                 Check(host.LoadModFromDirectory((publicRoot / "legacy").string()).isOk(), "1.3 manifest, 1.4 DLL");
                 report(host, "legacy", "fn=2:0 var=2:0 qual=2:0 priv=2:0 miss=2:0 ins=2");
                 Check(publicLookups == lookups, "different layout or 1.3 manifest never consults the catalog");
@@ -675,6 +690,13 @@ int main(int argc, char** argv) {
                     manifest.provider->hostLayoutId = std::string(64, 'C');
                     Check(callReport(manifest) == "fn=0:2000 var=0:3000 qual=2:0 priv=2:0 miss=2:0 ins=2",
                           "direct load compares the layout without case");
+                    manifest.provider->hostLayoutId = std::string(63, 'c') + "d";
+                    Check(callReport(manifest).starts_with("load: host_layout_id cccccccccccc... differs"),
+                          "direct load disables a divergent layout");
+                    manifest.provider->hostLayoutId.clear();
+                    Check(callReport(manifest) == "fn=2:0 var=2:0 qual=2:0 priv=2:0 miss=2:0 ins=2",
+                          "direct load without host_layout_id is unaffected");
+                    manifest.provider->hostLayoutId = std::string(64, 'C');
                     manifest.kind = ModKind::Mod;
                     manifest.loadPhase = ModLoadPhase::Runtime;
                     Check(callReport(manifest) == "fn=2:0 var=2:0 qual=2:0 priv=2:0 miss=2:0 ins=2",

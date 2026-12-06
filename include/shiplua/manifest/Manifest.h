@@ -18,6 +18,20 @@ enum class ModLoadPhase {
     Runtime,
 };
 
+// SDK v1 D1: game engine the mod needs (TOML key: engine). Upstream = the
+// unmodified game engine; Extended = the Link-Span extended engine.
+enum class EngineMode {
+    Upstream,
+    Extended,
+};
+
+// Result of ResolveEngineMode (ManifestParser.h). legacyDefault = no `engine`
+// key and `api` below 1.0, so Extended was chosen for compatibility.
+struct EngineResolution {
+    EngineMode mode = EngineMode::Upstream;
+    bool legacyDefault = false;
+};
+
 struct NativeProviderManifest {
     std::string abiVersion;
     std::string win64;
@@ -56,6 +70,8 @@ struct Manifest {
     bool requiresBothGames = false;
     ModKind kind = ModKind::Mod;
     ModLoadPhase loadPhase = ModLoadPhase::Runtime;
+    // Unset = not declared; ResolveEngineMode (ManifestParser.h) applies the default.
+    std::optional<EngineMode> engine; // key: engine ("upstream" | "extended")
     std::optional<NativeProviderManifest> provider;
 
     // [host] — per-host version ranges. Unset means "no constraint".

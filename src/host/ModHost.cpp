@@ -693,6 +693,7 @@ Result<ModLoadReport> ModHost::LoadModsFromRoot(const std::filesystem::path& roo
         }
         report.loadedIds.push_back(id);
         report.loadedDirectories.emplace(id, std::filesystem::absolute(candidate->directory).lexically_normal());
+        report.engines.emplace(id, ResolveEngineMode(candidate->manifest));
     }
 
     cleanupOwnedDirectories();
@@ -825,6 +826,15 @@ void ModHost::AbandonPendingProviders() noexcept {
 LuaRuntime* ModHost::GetRuntime(const std::string& id) {
     auto it = mMods.find(id);
     return (it != mMods.end()) ? it->second.runtime.get() : nullptr;
+}
+
+std::size_t CountExtendedEngineMods(const ModLoadReport& report) {
+    std::size_t count = 0;
+    for (const auto& id : report.loadedIds) {
+        const auto engine = report.engines.find(id);
+        if (engine != report.engines.end() && engine->second.mode == EngineMode::Extended) ++count;
+    }
+    return count;
 }
 
 } // namespace ShipLua

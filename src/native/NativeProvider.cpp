@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstring>
 #include <exception>
+#include <optional>
 #include <set>
 #include <utility>
 
@@ -72,6 +73,18 @@ bool PublicSymbolsAllowed(const Manifest& manifest, const NativePublicSymbols* s
         return false;
     }
     return LowerAscii(manifest.provider->hostLayoutId) == LowerAscii(symbols->layoutId);
+}
+
+// SDK v1 (D4): reação única ao layout. Provider que declara host_layout_id diferente do layout publicado pelo host
+// é desligado antes de abrir a DLL. Sem host_layout_id, ou com host que não publica layout, nada muda: o nível
+// estável não depende do id.
+std::optional<std::string> LayoutMismatch(const NativeProviderManifest& provider, const NativePublicSymbols* symbols) {
+    if (provider.hostLayoutId.empty() || !symbols || !IsSha256Hex(symbols->layoutId)) return std::nullopt;
+    const auto declared = LowerAscii(provider.hostLayoutId);
+    const auto host = LowerAscii(symbols->layoutId);
+    if (declared == host) return std::nullopt;
+    return "host_layout_id " + declared.substr(0, 12) + "... differs from this host's layout " + host.substr(0, 12) +
+           "...; mod disabled before loading its library (rebuild it against this host's SDK)";
 }
 
 bool ValidPath(const std::string& text) {
@@ -164,6 +177,9 @@ Result<std::unique_ptr<NativeProvider>> NativeProvider::Load(
     const auto valid = ValidateNativeManifest(*manifest.provider);
     if (!valid.isOk()) return R::err(valid.code, valid.message);
     if (!policy.enabled) return R::err(ErrorCode::PermissionDenied, "native mods are disabled by this host");
+    if (const auto mismatch = LayoutMismatch(*manifest.provider, policy.publicSymbols.get())) {
+        return R::err(ErrorCode::Unsupported, *mismatch);
+    }
     if (directory.empty()) return R::err(ErrorCode::InvalidArgument, "native mod needs a source directory");
     const std::string* library = nullptr;
 #if defined(_M_X64) || defined(__x86_64__)

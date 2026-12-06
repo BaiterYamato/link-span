@@ -64,6 +64,11 @@
       "default": "runtime",
       "description": "Lifecycle phase. pre_game is reserved for core_extension modules."
     },
+    "engine": {
+      "type": "string",
+      "enum": ["upstream", "extended"],
+      "description": "SDK v1 (D1): game engine the mod needs. upstream = unmodified game engine; extended = Link-Span extended engine. If omitted: api >= 1.0 resolves to upstream; legacy api < 1.0 resolves to extended with a host warning. The extended engine turns on only if at least one loaded mod resolves to extended. Any other value is rejected."
+    },
     "host": {
       "type": "object",
       "description": "Optional per-host version ranges.",

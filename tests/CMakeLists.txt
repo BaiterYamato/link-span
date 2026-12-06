@@ -224,6 +224,27 @@ set_tests_properties(validator_invalid_manifest PROPERTIES WILL_FAIL TRUE)
 add_test(NAME validator_usage COMMAND shiplua_manifest_validator)
 set_tests_properties(validator_usage PROPERTIES WILL_FAIL TRUE)
 
+# SDK v1 D1: chave engine. As linhas "Valid:"/"Invalid:" só saem no caminho certo.
+set(SHIPLUA_ENGINE_CASES
+    "legacy-default|Valid: [^\n]*engine=extended[^\n]*\nWarning: [^\n]*no 'engine' key"
+    "v1-default|Valid: [^\n]*engine=upstream"
+    "upstream|Valid: [^\n]*engine=upstream"
+    "extended|Valid: [^\n]*engine=extended"
+    "invalid|Invalid: [^\n]*invalid field 'engine': must be \"upstream\" or \"extended\"")
+foreach(engine_case IN LISTS SHIPLUA_ENGINE_CASES)
+    string(FIND "${engine_case}" "|" engine_sep)
+    string(SUBSTRING "${engine_case}" 0 ${engine_sep} engine_name)
+    math(EXPR engine_sep "${engine_sep} + 1")
+    string(SUBSTRING "${engine_case}" ${engine_sep} -1 engine_regex)
+    add_test(NAME validator_engine_${engine_name}
+        COMMAND shiplua_manifest_validator
+            "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/manifest/engine-${engine_name}.toml")
+    set_tests_properties(validator_engine_${engine_name} PROPERTIES
+        PASS_REGULAR_EXPRESSION "${engine_regex}")
+endforeach()
+set_tests_properties(validator_engine_v1-default validator_engine_upstream validator_engine_extended
+    PROPERTIES FAIL_REGULAR_EXPRESSION "Warning:|Invalid:")
+
 foreach(parent IN ITEMS existing missing)
     add_test(NAME validator_missing_file_${parent}_parent
         COMMAND "${Python3_EXECUTABLE}"
