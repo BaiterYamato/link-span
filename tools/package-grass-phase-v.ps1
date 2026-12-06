@@ -80,6 +80,9 @@ $layoutMatch = [regex]::Match($layoutText, 'LINKSPAN_OOT_LAYOUT_ID "([0-9a-f]{64
 if (-not $layoutMatch.Success) { throw "Layout id not found in $layoutFile" }
 $layoutId = $layoutMatch.Groups[1].Value
 $layoutShort = $layoutId.Substring(0, 8)
+# SDK v1 (D15): o host_layout_id do manifesto tem de ser o do SDK contra o qual a DLL foi compilada.
+$declaredLayout = [regex]::Match((Get-Content -LiteralPath $manifest -Raw), '(?m)^host_layout_id = "([0-9a-f]{64})"').Groups[1].Value
+if ($declaredLayout -ne $layoutId) { throw "manifest.toml host_layout_id ($declaredLayout) differs from $layoutFile ($layoutId)" }
 $hostHead = (& git -C $hostRepo rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0) { throw 'Could not resolve host HEAD.' }
 
