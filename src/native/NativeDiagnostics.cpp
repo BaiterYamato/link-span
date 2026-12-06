@@ -88,6 +88,11 @@ NativeActivityScope::~NativeActivityScope() {
     gCurrent = previous;
 }
 
+// Internal host bridge: valid only while the current thread executes provider init.
+const char* CurrentNativeInitOwner() noexcept {
+    return gCurrent && gCurrent->phase && std::strcmp(gCurrent->phase, "init") == 0 ? gCurrent->owner : nullptr;
+}
+
 void RegisterNativeModule(const char* owner, void* library) noexcept {
 #ifdef _WIN32
     MODULEINFO info{};

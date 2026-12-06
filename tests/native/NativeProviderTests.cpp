@@ -19,6 +19,8 @@
 #endif
 #include "FixtureService.h"
 
+namespace ShipLua { const char* CurrentNativeInitOwner() noexcept; }
+
 namespace fs = std::filesystem;
 using namespace ShipLua;
 namespace {
@@ -77,6 +79,19 @@ bool IsLibraryLoaded(const fs::path& path) {
 
 int main(int argc, char** argv) {
     if (argc != 13) return 2;
+    Check(CurrentNativeInitOwner() == nullptr, "no native init outside scope");
+    {
+        const NativeActivityScope init("test.init", "init", nullptr);
+        Check(CurrentNativeInitOwner() && std::string(CurrentNativeInitOwner()) == "test.init",
+              "init scope exposes its owner");
+        {
+            const NativeActivityScope hook("test.init", "hook", "test");
+            Check(CurrentNativeInitOwner() == nullptr, "nested hook is not provider init");
+        }
+        Check(CurrentNativeInitOwner() && std::string(CurrentNativeInitOwner()) == "test.init",
+              "init owner restored after nested scope");
+    }
+    Check(CurrentNativeInitOwner() == nullptr, "init owner cleared after scope");
     const auto root = fs::temp_directory_path() / ("shiplua-native-" +
         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     fs::create_directories(root);
