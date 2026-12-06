@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "api_version": "0.5.0",
+  "api_version": "1.0.0",
   "events": [
     {"name": "game.ready", "description": "Emitido após carregar os mods e preparar a API do host; o payload identifica o jogo e as versões. Não garante save ou cena jogável carregados e não aceita decisão via ship.hooks.result.", "description_en": "Emitted after loading mods and preparing the host API; the payload identifies the game and versions. Does not guarantee a loaded save or playable scene and accepts no decision via ship.hooks.result.", "kind": "observe", "phase": "mvp", "cancellable": false, "support": ["oot", "mm"], "capability": null, "payload": [
       {"name": "game_id", "type": "game_id", "required": true},

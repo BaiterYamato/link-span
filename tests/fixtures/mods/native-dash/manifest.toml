@@ -1,7 +1,7 @@
 id = "example.native_dash"
 name = "Dash nativo independente"
 version = "1.0.0"
-api = ">=0.5 <1.0"
+api = ">=1.0.0 <2.0.0"
 entrypoint = "main.lua"
 games = ["oot", "mm"]
 

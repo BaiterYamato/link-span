@@ -1,7 +1,7 @@
 <!-- Gerado por tools/generate_api_contracts.py. Não edite manualmente. -->
 # Matriz de compatibilidade — ShipLua Runtime API
 
-Versão da API: `0.5.0` (schema `1`).
+Versão da API: `1.0.0` (schema `1`).
 Derivada dos schemas canônicos em `schema/` (IDL); regenere com
 `tools/generate_api_contracts.py`.
 

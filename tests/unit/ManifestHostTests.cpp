@@ -298,12 +298,12 @@ void TestRequiredResourcePreflight() {
     };
     ShipLua::ModHost host(context);
     auto present = MakeManifest("mod.present");
-    present.apiRange = ">=0.5 <1.0";
+    present.apiRange = ">=1.0.0 <2.0.0";
     present.resourcesRequired = {"objects/example/gPresentDL"};
     Check(host.LoadModFromManifestAndSource(present, "return true").isOk(),
           "mod with available resource should load");
     auto missing = MakeManifest("mod.missing");
-    missing.apiRange = ">=0.5 <1.0";
+    missing.apiRange = ">=1.0.0 <2.0.0";
     missing.resourcesRequired = {"objects/example/gMissingDL"};
     const auto rejected = host.LoadModFromManifestAndSource(missing, "error('must not run')");
     Check(!rejected.isOk() && rejected.message.find("gMissingDL") != std::string::npos,

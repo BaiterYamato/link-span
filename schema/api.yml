@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "api_version": "0.5.0",
+  "api_version": "1.0.0",
   "types": [
     {"name": "game_id", "kind": "enum", "values": ["oot", "mm"], "description": "Identificador público do jogo host.", "description_en": "Public identifier of the host game."},
     {"name": "subscription", "kind": "opaque", "lua_type": "integer", "description": "Identificador opaco de inscrição em evento.", "description_en": "Opaque identifier of an event subscription."},

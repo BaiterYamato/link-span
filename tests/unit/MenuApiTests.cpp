@@ -70,7 +70,7 @@ ShipLua::Manifest Manifest() {
     manifest.id = "test.menu";
     manifest.name = "Menu test";
     manifest.version = "1.0.0";
-    manifest.apiRange = ">=0.5 <0.6";
+    manifest.apiRange = ">=1.0.0 <2.0.0";
     manifest.entrypoint = "main.lua";
     return manifest;
 }

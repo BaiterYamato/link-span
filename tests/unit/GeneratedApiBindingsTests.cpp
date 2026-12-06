@@ -42,7 +42,7 @@ int main() {
     static_assert(std::is_same_v<Subscription, std::uint64_t>);
     static_assert(std::is_same_v<decltype(ActorHandle::kind), std::string>);
     static_assert(std::is_same_v<decltype(ActorHandle::scene_generation), std::int64_t>);
-    Check(kApiVersion == "0.5.0", "API version should derive from the schema");
+    Check(kApiVersion == "1.0.0", "API version should derive from the schema");
     Check(kFunctions.front().name == "ship.game.id", "first function should preserve schema order");
     Check(kFunctions.front().version == "0.1.0" && kFunctions.front().stability == "stable",
           "function version and stability should derive from the schema");

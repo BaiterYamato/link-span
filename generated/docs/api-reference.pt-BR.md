@@ -3,7 +3,7 @@
 <!-- Gerado por tools/generate_api_docs.py. Não edite manualmente. -->
 # Referência da API do Link-Span
 
-Versão da API: `0.5.0`. Versão do schema: `1`.
+Versão da API: `1.0.0`. Versão do schema: `1`.
 
 ## Tipos
 

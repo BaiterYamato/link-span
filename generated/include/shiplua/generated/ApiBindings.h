@@ -10,7 +10,7 @@
 
 namespace ShipLua::Generated {
 
-inline constexpr std::string_view kApiVersion = "0.5.0";
+inline constexpr std::string_view kApiVersion = "1.0.0";
 inline constexpr std::uint32_t kSchemaVersion = 1;
 
 enum class GameId {

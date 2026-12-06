@@ -22,7 +22,7 @@ ShipLua::Manifest MakeManifest(std::string id = "test.lua") {
     manifest.id = std::move(id);
     manifest.name = "Attributes Lua";
     manifest.version = "1.0.0";
-    manifest.apiRange = ">=0.4 <0.6";
+    manifest.apiRange = ">=1.0.0 <2.0.0";
     manifest.entrypoint = "main.lua";
     return manifest;
 }

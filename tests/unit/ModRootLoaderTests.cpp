@@ -27,7 +27,7 @@ void WriteText(const std::filesystem::path &path, const std::string &contents) {
 std::string Manifest(const std::string &id, const std::string &extra = {}) {
   return "id = \"" + id + "\"\nname = \"" + id +
          "\"\nversion = \"1.0.0\"\n"
-         "api = \">=0.1 <0.6\"\nentrypoint = \"main.lua\"\n" +
+         "api = \">=1.0.0 <2.0.0\"\nentrypoint = \"main.lua\"\n" +
          extra;
 }
 
@@ -94,7 +94,7 @@ void TestCompatibilityAndFailureIsolation(const std::filesystem::path &root) {
   WriteDirectoryMod(
       mods, "wrong-api",
       "id = \"example.wrong_api\"\nname = \"example.wrong_api\"\n"
-      "version = \"1.0.0\"\napi = \">=1.0 <2.0\"\n"
+      "version = \"1.0.0\"\napi = \">=0.5.0 <0.6.0\"\n"
       "entrypoint = \"main.lua\"\n");
   WriteDirectoryMod(mods, "broken", Manifest("example.broken"),
                     "error('boom')\n");
@@ -210,7 +210,9 @@ void TestInvalidRoot(const std::filesystem::path &root) {
 // SDK v1 D1: o relatório leva o motor resolvido de cada mod carregado, e só mods carregados contam.
 void TestEngineGate(const std::filesystem::path &root) {
   const auto mixed = root / "engine-mixed";
-  WriteDirectoryMod(mixed, "legacy", Manifest("engine.legacy"));
+  WriteDirectoryMod(mixed, "legacy",
+                    "id = \"engine.legacy\"\nname = \"engine.legacy\"\nversion = \"1.0.0\"\n"
+                    "api = \">=0.5 <2.0\"\nentrypoint = \"main.lua\"\n");
   WriteDirectoryMod(mixed, "up", Manifest("engine.up", "engine = \"upstream\"\n"));
   WriteDirectoryMod(mixed, "ext", Manifest("engine.ext", "engine = \"extended\"\n"));
   WriteDirectoryMod(mixed, "bad", Manifest("engine.bad", "engine = \"turbo\"\n"));

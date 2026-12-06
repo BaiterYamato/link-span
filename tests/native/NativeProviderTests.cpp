@@ -38,7 +38,7 @@ void Run(ModHost& host, const std::string& id, const std::string& source) {
     Check(result.isOk(), result.message);
 }
 std::string ManifestText(const std::string& id) {
-    return "id='" + id + "'\nname='Native test'\nversion='1.0.0'\napi='>=0.5 <1.0'\n"
+    return "id='" + id + "'\nname='Native test'\nversion='1.0.0'\napi='>=1.0.0 <2.0.0'\n"
            "entrypoint='main.lua'\ngames=['oot','mm']\n";
 }
 std::string ProviderText(const std::string& library = "provider/module.bin",
@@ -1041,7 +1041,7 @@ int main(int argc, char** argv) {
     }
     for (const std::string range : {">=0.4.1", "*", ">0.4.999", ">=0.5.0-alpha"}) {
         auto source = ManifestText("test.invalid") + ProviderText();
-        source.replace(source.find(">=0.5 <1.0"), std::string(">=0.5 <1.0").size(), range);
+        source.replace(source.find(">=1.0.0 <2.0.0"), std::string(">=1.0.0 <2.0.0").size(), range);
         Check(!ParseManifestString(source).isOk(), "native range excludes legacy versions: " + range);
     }
     // Arquivos de teste exclusivamente sob diretório temporário único desta execução.

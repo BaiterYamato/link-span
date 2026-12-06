@@ -4,7 +4,7 @@
 -- Derivados da IDL (schema/*.yml); qualquer falha aborta a carga do mod.
 local ship = require("ship")
 
-local API_VERSION = "0.5.0"
+local API_VERSION = "1.0.0"
 
 local FUNCTIONS = {
   { name = "ship.game.id", availability = "common", required_arguments = 0, error_mode = "raise" },

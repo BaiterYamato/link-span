@@ -4,7 +4,7 @@
 --   local ok, code, message = validate.validate("ship.events.on", "game.ready", fn)
 local M = {}
 
-M.api_version = "0.5.0"
+M.api_version = "1.0.0"
 
 M.types = {
   ["game_id"] = { kind = "enum",
