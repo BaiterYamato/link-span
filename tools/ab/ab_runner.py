@@ -1,4 +1,4 @@
-"""SDK-V1-ABTOOL-R3 (D16/D19/D28/D32/D34) - prova A/B "sem mods = jogo original", versao 2.2 do ab_runner.
+"""SDK-V1-ABTOOL-R4 (D16/D19/D28/D32/D34/D38/Q5) - prova A/B "sem mods = jogo original", versao 2.2 do ab_runner.
 
 Base: SDK-V1-ABTOOL-R2 (v2.1, 88ae0a23), que ja trazia A1-A7, D16 e D19. A R3 corrige o PARECER-ABTOOL-R2 e os
 achados do QA-SDK-V1-UPSTREAM6:

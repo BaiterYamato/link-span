@@ -1,4 +1,4 @@
-"""Testes do compare do ab_runner 2.2 (SDK-V1-ABTOOL-R3: R1-R3, Q1-Q3, D32; e R2: D16, D19, A1-A7) com execucoes sinteticas (sem jogo).
+"""Testes do compare do ab_runner 2.2 (SDK-V1-ABTOOL-R4: D38/Q5/D1/D2; R3: R1-R3, Q1-Q3, D32; R2: D16, D19, A1-A7) com execucoes sinteticas (sem jogo).
 Uso: python -I -B -m unittest discover -s tests -v   (na pasta ab/)
 """
 import argparse, io, json, struct, sys, tempfile, unittest, zlib
@@ -616,7 +616,7 @@ class R2O2r(Tmp):
         self.assertIn('lado', kinds(rep, 'fail'))
 
     def test_d2_soh_o2r_differs_inside_side_is_fail(self):
-        # D2 (ab_runner.py:957): soh.o2r divergente dentro do mesmo lado gera FAIL 'lado' (codigo 1).
+        # D2 (ab_runner.py:959): soh.o2r divergente dentro do mesmo lado gera FAIL 'lado' (codigo 1).
         a, b = ab_pair(self.root,
                        a_kw=dict(o2r={'oot.o2r': 'o', 'soh.o2r': 's-up'}),
                        b_kw=dict(o2r={'oot.o2r': 'o', 'soh.o2r': 's-ls'}),
