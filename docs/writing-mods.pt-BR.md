@@ -2,7 +2,7 @@
 
 # Escrevendo mods Lua para Link-Span
 
-Crie um mod, teste seu comportamento sem jogo e instale-o em um host Link-Span. Este guia usa a **API Lua 0.5.0**. A mesma API comum pode ser usada no Shipwright (OoT) e no 2Ship2Harkinian (MM); recursos individuais dependem das capabilities anunciadas pelo host.
+Crie um mod, teste seu comportamento sem jogo e instale-o em um host Link-Span. Este guia usa a **API Lua 1.0.0** (`kApiVersion = "1.0.0"`). O corte `sdk-v1.0.0` cobre o Shipwright (OoT); o 2Ship2Harkinian (MM) segue na linha anterior até sua fatia própria. Recursos individuais dependem das capabilities anunciadas pelo host.
 
 Comece com [hello-world](https://github.com/BaiterYamato/link-span-examples/tree/main/lua/hello-world). Continue com [frame-counter](https://github.com/BaiterYamato/link-span-examples/tree/main/lua/frame-counter) para timers, hotkeys, storage e testes. Esses exemplos ficam em outro repositório e não acompanham o Link-Span. As pastas `tests/fixtures/mods/` do core são fixtures de teste.
 
@@ -26,13 +26,14 @@ my-mod/
 id = "community.my_mod"
 name = "My Mod"
 version = "0.1.0"
-api = ">=0.5 <0.6"
+api = ">=1.0.0 <2.0.0"
+engine = "upstream"
 entrypoint = "main.lua"
 ```
 
-Os cinco campos são strings obrigatórias e não vazias. Escolha um id único e estável; o estilo domínio invertido é recomendado. Omitir `games` permite qualquer host. Adicione `games = ["oot"]` para um mod exclusivo de OoT ou `games = ["mm"]` para MM, antes de qualquer cabeçalho de tabela TOML.
+Os cinco campos obrigatórios (`id`, `name`, `version`, `api`, `entrypoint`) são strings não vazias. Escolha um id único e estável; o estilo domínio invertido é recomendado. `engine = "upstream"` é o padrão para `api >= 1.0.0` e mantém o motor original do Shipwright 9.3.0; declare `engine = "extended"` apenas se o mod exigir o motor estendido do Link-Span. Omitir `games` permite qualquer host. Adicione `games = ["oot"]` para um mod exclusivo de OoT ou `games = ["mm"]` para MM, antes de qualquer cabeçalho de tabela TOML.
 
-A faixa `api` descreve a API Lua, não a versão do jogo. `>=0.5 <0.6` inclui 0.5.0. Os exemplos básicos usam `>=0.1 <0.6`, e o exemplo de atores usa `>=0.4 <0.6`; amplie a faixa somente depois de conferir cada API suportada. Uma faixa terminada em `<0.5` exclui o runtime atual.
+A faixa `api` descreve a API Lua, não a versão do jogo. `>=1.0.0 <2.0.0` atende à API 1.0.0 (`kApiVersion`). Amplie a faixa somente depois de conferir cada API suportada. Uma faixa terminada em `<1.0` (como `>=0.5 <0.6`) é recusada por um host 1.0.0 e pelo `shiplua_manifest_validator`.
 
 Você pode gerar uma estrutura inicial no checkout do core com `python tools/shipmod.py new my-mod --dir mods --author "Seu Nome"`. Consulte as opções exatas em [shipmod-cli.pt-BR.md](shipmod-cli.pt-BR.md).
 
@@ -354,7 +355,7 @@ Um erro no entrypoint rejeita aquele carregamento. Erros de callback são regist
 
 | Sintoma | Ação |
 | --- | --- |
-| Faixa `api` não cobre 0.5.0 | Atualize para `>=0.5 <0.6` e refaça o pacote |
+| Faixa `api` não cobre 1.0.0 | Atualize para `>=1.0.0 <2.0.0` (e declare `engine = "upstream"` ou `"extended"`) e refaça o pacote |
 | Capability obrigatória indisponível | Use um host compatível ou torne a melhoria opcional com detecção |
 | `permission_denied` em chamada de ator | Adicione o grant `world.entities.*` correspondente |
 | Ator retorna `invalid_argument` | Confira o nome lógico do host e o transform |

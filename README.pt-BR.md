@@ -8,7 +8,7 @@
 
 Um modloader Lua 5.4 compartilhado para [Shipwright](https://github.com/HarbourMasters/Shipwright) (Ocarina of Time) e [2Ship2Harkinian](https://github.com/HarbourMasters/2ship2harkinian) (Majora's Mask).
 
-A API Lua é **0.5.0**. Mods da API comum podem atender aos dois jogos. Recursos exclusivos usam capabilities e `ship.oot.*` / `ship.mm.*`; confira o que o host instalado oferece.
+A API Lua é **1.0.0** (`kApiVersion = "1.0.0"`, ABI C nativa **1.4**). O corte `sdk-v1.0.0` cobre **Ocarina of Time** (Shipwright 9.3.0 + SDK 1.0.0 + 14 mods provados); o 2Ship2Harkinian (MM) segue na linha anterior e entra numa fatia própria depois. Sem mods instalados, o host OoT mantém o comportamento do Shipwright 9.3.0 (`engine = "upstream"` por padrão para `api >= 1.0.0`). Recursos exclusivos usam capabilities e `ship.oot.*` / `ship.mm.*`; confira o que o host instalado oferece.
 
 ```lua
 local ship = require("ship")
@@ -29,23 +29,21 @@ end)
 
 ## Downloads
 
-[![OoT Overlay — Windows](docs/assets/download-overlay.svg)](https://github.com/BaiterYamato/link-span/releases/download/oot-0.5.0-rc10/LinkSpan-Shipwright-9.3.0-Upstream-ecd889c20-layout-ee6449e8-Win64-overlay.zip) [![OoT SDK](docs/assets/download-sdk.svg)](https://github.com/BaiterYamato/link-span/releases/download/oot-0.5.0-rc10/LinkSpan-OoT-SDK-oot-0.5.0-rc10-layout-ee6449e8-Win64.zip)
+[![OoT Overlay — Windows](docs/assets/download-overlay.svg)](https://github.com/BaiterYamato/link-span/releases/tag/sdk-v1.0.0) [![OoT SDK](docs/assets/download-sdk.svg)](https://github.com/BaiterYamato/link-span/releases/tag/sdk-v1.0.0)
 
-[![Mod Examples — ZIP](docs/assets/download-examples.svg)](https://github.com/BaiterYamato/link-span/releases/download/oot-0.5.0-rc10/LinkSpan-Mod-Examples-oot-0.5.0-rc10-Win64.zip) [![Source](docs/assets/download-source.svg)](https://github.com/BaiterYamato/link-span/releases/download/oot-0.5.0-rc10/LinkSpan-Source-oot-0.5.0-rc10.zip)
+[![Mod Examples — ZIP](docs/assets/download-examples.svg)](https://github.com/BaiterYamato/link-span/releases/tag/sdk-v1.0.0) [![Source](docs/assets/download-source.svg)](https://github.com/BaiterYamato/link-span/releases/tag/sdk-v1.0.0)
 
 ## Para jogadores: instalar
 
-No OoT, use o **overlay oot-0.5.0 RC10 para Shipwright 9.3.0** e os mods correspondentes do Mod Examples ZIP na [release do Link-Span](https://github.com/BaiterYamato/link-span/releases/tag/oot-0.5.0-rc10). Comece por uma instalação oficial do Shipwright 9.3.0 funcionando, gere `oot.o2r` da sua própria ROM pelo fluxo normal, faça backup da pasta e troque `soh.exe`, `soh.o2r` e `soh.symbols` juntos pelo overlay. Coloque os pacotes escolhidos da pasta `release-mods/` do ZIP em `mods/`, sem extrair. Vindo do RC9, troque **todos** os mods: o RC10 tem layout id novo e os pacotes nativos do RC9 não carregam nele.
+No OoT, use o **overlay `sdk-v1.0.0` para Shipwright 9.3.0** (layout portátil `25059b7c`) e os 14 mods correspondentes (13 mods upstream cosméticos/ferramentas + `LinkSpan-NEI 0.3.26`) na [release `sdk-v1.0.0` do Link-Span](https://github.com/BaiterYamato/link-span/releases/tag/sdk-v1.0.0). Comece por uma instalação oficial do Shipwright 9.3.0 funcionando, gere `oot.o2r` da sua própria ROM pelo fluxo normal, faça backup da pasta e troque `soh.exe`, `soh.o2r` e `soh.symbols` juntos pelo overlay. Coloque os pacotes `.shipmod` escolhidos da pasta `release-mods/` do ZIP em `mods/`, sem extrair. Com `mods/` vazia (ou só mods `engine = "upstream"`), o host roda no motor original do Shipwright 9.3.0; o motor estendido só liga quando algum mod carregado declara `engine = "extended"` (como o NEI). Vindo do RC10 ou anterior, troque **todos** os mods: o SDK 1.0.0 usa API `>=1.0.0 <2.0.0`, ABI 1.4 e layout portátil `25059b7c`.
 
-No MM, use um [host 2Ship com Link-Span](https://github.com/BaiterYamato/2ship2harkinian), gere `mm.o2r` pelo fluxo normal do 2Ship e instale os mods ao lado do executável. O overlay OoT não instala Link-Span no MM.
+No MM, o 2Ship2Harkinian fica fora do corte `sdk-v1.0.0` e segue na linha anterior do [host 2Ship](https://github.com/BaiterYamato/2ship2harkinian). O overlay OoT não instala Link-Span no MM.
 
 Instalação completa, onde ficam os assets do NEI, atualização e rollback: [Primeiros passos](https://github.com/BaiterYamato/link-span/wiki/Getting-Started-pt-BR). Uma instalação com os dois hosts está em [Launcher](docs/launcher.pt-BR.md).
 
 ## Organização das entregas
 
-A entrega pública passa a concentrar quatro downloads no `link-span`: **OoT Overlay — Windows**, **OoT SDK**, **Mod Examples — ZIP** e **Source**. O [contrato de release](docs/releases/README.pt-BR.md) descreve o fluxo, as responsabilidades dos três repositórios e a verificação dos pacotes.
-
-A [definição do RC10](releases/oot-0.5.0-rc10/release.json) registra os commits e hashes usados, e as [notas](releases/oot-0.5.0-rc10/NOTES.md) (em inglês) dizem o que mudou. Os quatro downloads ficam na release central do `link-span`; a [ficha do RC9](releases/oot-0.5.0-rc9/release.json) guarda a origem do RC9 no fork do Shipwright.
+A entrega pública concentra quatro downloads no `link-span`: **OoT Overlay — Windows**, **OoT SDK**, **Mod Examples — ZIP** e **Source**. O [contrato de release](docs/releases/README.pt-BR.md) descreve o fluxo, as responsabilidades dos três repositórios e a verificação dos pacotes. A tag do corte estável 1.0 segue a convenção `sdk-v1.0.0` (D7); as definições históricas de pré-release ([RC10](releases/oot-0.5.0-rc10/release.json), [RC9](releases/oot-0.5.0-rc9/release.json)) permanecem imutáveis como registro.
 
 ## Para modders
 

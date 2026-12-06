@@ -24,7 +24,7 @@ ship.events.on("game.ready", function()
 end)
 ```
 
-Essas identidades são separadas: jogo (`oot`/`mm`), versão do port, versão do runtime e versão da API Lua. API 0.5.0 não garante que todo recurso experimental do schema esteja implementado em determinado host. Use a lista de capabilities em execução para descobrir suporte.
+Essas identidades são separadas: jogo (`oot`/`mm`), versão do port, versão do runtime e versão da API Lua (`kApiVersion = "1.0.0"` na `sdk-v1.0.0`). API 1.0.0 não garante que todo recurso opcional do schema esteja implementado em determinado host. Use a lista de capabilities em execução para descobrir suporte.
 
 ## Localize a pasta ativa de mods
 

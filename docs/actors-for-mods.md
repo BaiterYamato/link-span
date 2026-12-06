@@ -2,7 +2,7 @@
 
 # Actors for modders
 
-This guide follows [RFC 0031](../rfcs/0031-atores-para-mods.en.md) and Lua API 0.5.0 (experimental). Start with [Writing Lua mods](writing-mods.md) for packaging and the [manifest reference](manifest.md) for manifest fields. These bindings are common to both hosts; capabilities decide support. The actor, save and audio features described here require an OoT host implementing RFC 0031; `core.modules` also works in MM.
+This guide follows [RFC 0031](../rfcs/0031-atores-para-mods.en.md) and Lua API 1.0.0 (introduced in 0.5.0). Start with [Writing Lua mods](writing-mods.md) for packaging and the [manifest reference](manifest.md) for manifest fields. These bindings are common to both hosts; capabilities decide support. The actor, save and audio features described here require an OoT host implementing RFC 0031; `core.modules` also works in MM.
 
 Every Lua block below is a complete file from the [actors-guide fixture](../tests/fixtures/mods/actors-guide/). Use its manifest and entrypoint to run the examples together. The fixture requires `actor.events`, `actor.observe`, `actor.health`, `core.save`, `core.modules` and `hooks.bridge`, with `world.entities.read` and `world.entities.write` permission grants. An optional integration should check `ship.capabilities.has` before using an optional feature; the fixture requires them so missing support refuses loading.
 

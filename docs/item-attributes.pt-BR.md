@@ -2,7 +2,7 @@
 
 # Atributos de item para modders
 
-Este guia segue a [RFC 0030](../rfcs/0030-atributos-de-item.md) e a API Lua 0.5.0. Comece por [Escrevendo mods Lua](writing-mods.pt-BR.md) para o empacotamento e pela [referência do manifesto](manifest.pt-BR.md) para os campos do manifesto.
+Este guia segue a [RFC 0030](../rfcs/0030-atributos-de-item.md) e a API Lua 1.0.0 (introduzida na 0.5.0). Comece por [Escrevendo mods Lua](writing-mods.pt-BR.md) para o empacotamento e pela [referência do manifesto](manifest.pt-BR.md) para os campos do manifesto.
 
 ## 1. Atributos, modificadores e tags
 

@@ -38,9 +38,9 @@ O runtime resolve o entrypoint dentro da pasta do mod e recusa caminhos absoluto
 
 `version = "1.2.3"`, `"1.2.3-alpha.1"` e `"1.2.3+build.7"` são exemplos de versões completas de mod. Números centrais e identificadores numéricos de prerelease não podem ter zeros à esquerda. A regex do schema é menos rigorosa que o parser SemVer C++; use o validador compilado.
 
-Faixas são usadas em `api`, versões de host e valores de dependência. O parser suporta `=`, `>`, `>=`, `<`, `<=` e versão sem operador (igualdade). Comparações separadas por espaços são combinadas com AND. Versões parciais em comparações recebem zeros: `>=0.5` significa `>=0.5.0`. Mantenha cada operador junto da versão: `>=0.5 <0.6`.
+Faixas são usadas em `api`, versões de host e valores de dependência. O parser suporta `=`, `>`, `>=`, `<`, `<=` e versão sem operador (igualdade). Comparações separadas por espaços são combinadas com AND. Versões parciais em comparações recebem zeros: `>=1.0` significa `>=1.0.0`. Mantenha cada operador junto da versão: `>=1.0.0 <2.0.0`.
 
-Não implementa faixas caret, tilde, wildcard, hífen ou OR (`^`, `~`, `*`, `1.0 - 2.0`, `||`). Uma faixa vazia é inválida. A API 0.5.0 precisa satisfazer todos os comparadores no carregamento.
+Não implementa faixas caret, tilde, wildcard, hífen ou OR (`^`, `~`, `*`, `1.0 - 2.0`, `||`). Uma faixa vazia é inválida. A API `1.0.0` (`kApiVersion`) do host precisa satisfazer todos os comparadores no carregamento (e no `shiplua_manifest_validator`).
 
 ## Campos opcionais no nível superior
 

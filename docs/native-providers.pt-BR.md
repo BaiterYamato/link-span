@@ -20,7 +20,8 @@ Coloque `manifest.toml` e `main.lua` na raiz do pacote. Coloque a biblioteca no 
 id = "author.native_mod"
 name = "Native mod"
 version = "1.0.0"
-api = ">=0.5.0 <0.6.0"
+api = ">=1.0.0 <2.0.0"
+engine = "upstream"
 entrypoint = "main.lua"
 
 [provider]
@@ -68,7 +69,8 @@ Um framework que publica serviços C usa este formato de manifesto:
 id = "author.framework"
 name = "Native framework"
 version = "1.0.0"
-api = ">=0.5.0 <0.6.0"
+api = ">=1.0.0 <2.0.0"
+engine = "upstream"
 entrypoint = "main.lua"
 kind = "core_extension"
 load_phase = "pre_game"
@@ -87,7 +89,7 @@ runtime->register_service(runtime->context, "author.framework.items", 1,
 
 `items_api` é o contrato e o armazenamento do próprio framework; deve sobreviver até o shutdown. Publicação é restrita a core extensions no init. Consumidores consultam o mesmo nome/versão/tamanho e declaram a dependência do framework no manifesto. O loader ordena dependências e recusa descarregar o dono de um serviço enquanto houver consumidor carregado. O encerramento completo segue a ordem inversa de carga/dependências.
 
-Num runtime ABI 1.2, uma core extension também pode declarar e despachar seus próprios pontos de hook; modos aceitos e payload pertencem ao contrato do dono do ponto. No runtime OoT, `install_patch`, `remove_patch` e símbolos privados exigem core extension com ABI 1.3 ou 1.4 e `[provider].host_fingerprints` correspondente (veja [o escape hatch do host](https://github.com/BaiterYamato/Shipwright/blob/agent/OOT-UPSTREAM-001-78dc6d970-integration/docs/native-mods.md#escape-hatch-coreext-008)). Com ABI 1.4, símbolos públicos só precisam de `[provider].host_layout_id` igual; veja [Símbolos públicos](#símbolos-públicos-abi-14). Layout igual nunca autoriza desvio.
+Num runtime ABI 1.2+, uma core extension também pode declarar e despachar seus próprios pontos de hook; modos aceitos e payload pertencem ao contrato do dono do ponto. No runtime OoT 1.0.0, `install_patch`, `remove_patch` e símbolos internos exigem core extension `pre_game` com ABI 1.4, `host_layout_id` e `internal_access` com `patch_pins` + `patch_pins_sha256` (D13); `[provider].host_fingerprints` está depreciado. Com ABI 1.4, símbolos públicos só precisam de `[provider].host_layout_id` igual; veja [Símbolos públicos](#símbolos-públicos-abi-14). Layout igual sozinho nunca autoriza desvio.
 
 ## Hooks nativos (ABI 1.2)
 
@@ -169,8 +171,8 @@ host_layout_id = "<layout id de 64 caracteres do SDK>"
 - `resolve_symbol` procura primeiro o nome simples no catálogo público do host: funções e variáveis declaradas diretamente em `soh/include/functions.h` e `soh/include/variables.h`. O catálogo não lê `soh.symbols`, PDB nem o hash do executável.
 - O core compara `host_layout_id` com o layout do host antes de consultar o catálogo. Layout ausente ou diferente deixa o caminho público em `UNSUPPORTED`; o mod carrega mesmo assim, e o `init` decide se falha ou degrada.
 - Nome qualificado (`arquivo.c!Nome`) nunca usa o caminho público.
-- Nome fora do catálogo só segue para o caminho privado quando `host_fingerprints` lista o executável atual. Falha do catálogo não segue.
-- Endereço público não autoriza `install_patch`: desvio continua exigindo `host_fingerprints`.
+- Nome fora do catálogo público só segue para o caminho interno quando `internal_access` + `patch_pins` (ou `host_fingerprints` legado) autoriza. Falha do catálogo não segue.
+- Endereço público não autoriza `install_patch`: desvio exige `internal_access` + `patch_pins` + `patch_pins_sha256` (ou `host_fingerprints` depreciado).
 - Em qualquer falha, o core escreve 0 em `*address`.
 - `ShipNativeRuntime` e `ShipNativeDescriptor` mantêm o layout da 1.3; o descriptor precisa informar minor 4 ou maior. Manifesto 1.3 nunca usa o caminho público, mesmo com DLL 1.4.
 - O layout id garante declarações iguais, não comportamento igual: uma função pode manter a assinatura e mudar o que faz. Veja a [RFC 0029](../rfcs/0029-host-limpo-conteudo-mm-em-mods.md).
@@ -214,8 +216,7 @@ como removido. Isso evita um detour apontar para código já descarregado. O
 provider não deve depender de patch ativo durante o próprio init e não deve
 instalar patch no `shutdown`.
 
-Desvios continuam restritos a core extension com ABI 1.3 ou 1.4, ao fingerprint do
-executável declarado no manifesto e ao limite de 1024 patches por provider.
+Desvios continuam restritos a core extension `pre_game` com ABI 1.4, `host_layout_id` e `internal_access` + `patch_pins` + `patch_pins_sha256` (ou `host_fingerprints` legado em ABI 1.3/1.4), além do limite de 1024 patches por provider.
 
 ## Confiança, política e isolamento
 

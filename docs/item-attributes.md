@@ -2,7 +2,7 @@
 
 # Item attributes for modders
 
-This guide follows [RFC 0030](../rfcs/0030-atributos-de-item.en.md) and Lua API 0.5.0. Start with [Writing Lua mods](writing-mods.md) for packaging and the [manifest reference](manifest.md) for manifest fields.
+This guide follows [RFC 0030](../rfcs/0030-atributos-de-item.en.md) and Lua API 1.0.0 (introduced in 0.5.0). Start with [Writing Lua mods](writing-mods.md) for packaging and the [manifest reference](manifest.md) for manifest fields.
 
 ## 1. Attributes, modifiers and tags
 

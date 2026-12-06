@@ -20,7 +20,8 @@ Put `manifest.toml` and `main.lua` at the package root. Put the library at the p
 id = "author.native_mod"
 name = "Native mod"
 version = "1.0.0"
-api = ">=0.5.0 <0.6.0"
+api = ">=1.0.0 <2.0.0"
+engine = "upstream"
 entrypoint = "main.lua"
 
 [provider]
@@ -68,7 +69,8 @@ A framework that publishes C services uses this manifest form:
 id = "author.framework"
 name = "Native framework"
 version = "1.0.0"
-api = ">=0.5.0 <0.6.0"
+api = ">=1.0.0 <2.0.0"
+engine = "upstream"
 entrypoint = "main.lua"
 kind = "core_extension"
 load_phase = "pre_game"
@@ -87,7 +89,7 @@ runtime->register_service(runtime->context, "author.framework.items", 1,
 
 `items_api` is the framework's own contract and storage; it must survive until shutdown. Publication is restricted to core extensions during init. Consumers query the same name/version/size and declare their framework dependency in the manifest. The loader orders dependencies and refuses to unload a service owner while a consumer remains loaded. Full shutdown runs in reverse load/dependency order.
 
-On an ABI 1.2 runtime, a core extension can also declare and dispatch its own hook points; accepted modes and payload contracts belong to the point owner. On the OoT runtime, `install_patch`, `remove_patch` and private symbols require a core extension with ABI 1.3 or 1.4 and matching `[provider].host_fingerprints` (see the [host escape-hatch reference](https://github.com/BaiterYamato/Shipwright/blob/agent/OOT-UPSTREAM-001-78dc6d970-integration/docs/native-mods.md#escape-hatch-coreext-008)). With ABI 1.4, public symbols only need a matching `[provider].host_layout_id`; see [Public symbols](#public-symbols-abi-14). A matching layout never authorizes a detour.
+On an ABI 1.2+ runtime, a core extension can also declare and dispatch its own hook points; accepted modes and payload contracts belong to the point owner. On the OoT 1.0.0 runtime, `install_patch`, `remove_patch` and internal symbols require a `pre_game` core extension with ABI 1.4, `host_layout_id` and `internal_access` paired with `patch_pins` + `patch_pins_sha256` (D13); legacy `[provider].host_fingerprints` is deprecated. With ABI 1.4, public symbols only need a matching `[provider].host_layout_id`; see [Public symbols](#public-symbols-abi-14). A matching layout alone never authorizes a detour.
 
 ## Native hooks (ABI 1.2)
 
@@ -161,8 +163,8 @@ host_layout_id = "<64-character layout id from the SDK>"
 - `resolve_symbol` first looks the plain name up in the host's public catalog: functions and variables declared directly in `soh/include/functions.h` and `soh/include/variables.h`. The catalog does not read `soh.symbols`, the PDB or the executable hash.
 - The core compares `host_layout_id` with the host's layout before consulting the catalog. A missing or different layout leaves the public path `UNSUPPORTED`; the mod still loads, and its `init` decides whether to fail or degrade.
 - Qualified names (`file.c!Name`) never use the public path.
-- A name outside the catalog falls through to the private path only when `host_fingerprints` lists the current executable. A catalog failure does not fall through.
-- A public address does not authorize `install_patch`: detours still need `host_fingerprints`.
+- A name outside the public catalog falls through to the internal path only when `internal_access` + `patch_pins` (or legacy `host_fingerprints`) authorizes it. A catalog failure does not fall through.
+- A public address does not authorize `install_patch`: detours require `internal_access` + `patch_pins` + `patch_pins_sha256` (or deprecated `host_fingerprints`).
 - On any failure the core writes 0 to `*address`.
 - `ShipNativeRuntime` and `ShipNativeDescriptor` keep their 1.3 layout; the descriptor must report minor 4 or later. A 1.3 manifest never uses the public path, even with a 1.4 DLL.
 - The layout id guarantees matching declarations, not identical behavior: a function can keep its signature and change what it does. See [RFC 0029](../rfcs/0029-host-limpo-conteudo-mm-em-mods.md).
@@ -195,7 +197,7 @@ The core opens a batch per owner during `init` and during patch removal on unloa
 
 If the host does not confirm removal of every patch, unload is quarantined: the library stays loaded and the provider cannot be treated as removed. This prevents a detour from pointing to unloaded code. A provider must not depend on an active patch during its own init or install patches in `shutdown`.
 
-Detours remain restricted to core extensions with ABI 1.3 or 1.4, the executable fingerprint declared in the manifest and the limit of 1024 patches per provider.
+Detours remain restricted to `pre_game` core extensions with ABI 1.4, `host_layout_id` and `internal_access` + `patch_pins` + `patch_pins_sha256` (or legacy ABI 1.3/1.4 `host_fingerprints`), and the limit of 1024 patches per provider.
 
 ## Trust, policy and isolation
 
