@@ -197,6 +197,66 @@ class ProductReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(release.ReleaseError, "exatamente"):
                 release.verify_output(p)
 
+    def test_excluded_lua_providers_explicit_and_fail_closed(self):
+        d = definition()
+        d["inputs"] = []
+        files = {
+            "lua/native-dash/manifest.toml": b'id="example.native_dash"\nversion="1.0.0"\n[provider]\nwin64="provider/native_dash.dll"\n',
+            "lua/native-dash/main.lua": b"return true",
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            p = Path(temp)
+            (p / "native-lock.json").write_text(json.dumps({
+                "examples_commit": d["sources"]["examples"]["commit"],
+                "layout": d["host"]["layout"],
+                "packages": {},
+            }))
+            with self.assertRaisesRegex(release.ReleaseError, "Provider Lua sem build declarado"):
+                release.examples_archive(d, files, {}, p)
+            d["excluded_lua_providers"] = ["example.native_dash"]
+            packed, catalog = release.examples_archive(d, files, {}, p)
+            with zipfile.ZipFile(io.BytesIO(packed)) as z:
+                self.assertIn("release-mods/: the release's validated mod packages listed in CATALOG.json.",
+                              z.read("README.txt").decode("utf-8"))
+                self.assertNotIn("lua-oot/native-dash.shipmod", z.namelist())
+            self.assertEqual(catalog, [])
+            files["lua/other-prov/manifest.toml"] = b'id="example.other"\nversion="1.0.0"\n[provider]\nwin64="provider/other.dll"\n'
+            files["lua/other-prov/main.lua"] = b"return true"
+            with self.assertRaisesRegex(release.ReleaseError, "Provider Lua sem build declarado"):
+                release.examples_archive(d, files, {}, p)
+            for bad in (["", "example.a"], ["example.a", "example.a"], "example.a"):
+                d_bad = definition()
+                d_bad["excluded_lua_providers"] = bad
+                fp = p / "def.json"
+                fp.write_text(json.dumps(d_bad), encoding="utf-8")
+                with self.assertRaises(release.ReleaseError):
+                    release.read_definition(fp)
+
+    def test_save_compat_json_fixture_exception_is_strict(self):
+        good_json = b'{"fileType": 0, "sections": {}}\n'
+        release.safe_payload("soh/native-sdk/tests/save-compat/n01-a1.sav", good_json)
+        release.safe_payload("host/soh/native-sdk/tests/save-compat/upstream-9.3.0-a1.sav", good_json)
+        for bad_path, bad_data in (
+            ("soh/native-sdk/tests/save-compat/bin.sav", b"\x00\x01\x02\x03"),
+            ("soh/native-sdk/tests/save-compat/arr.sav", b"[1, 2, 3]"),
+            ("soh/native-sdk/tests/save-compat/sub/n01-a1.sav", good_json),
+            ("soh/native-sdk/tests/other/n01-a1.sav", good_json),
+            ("Save/file1.sav", good_json),
+        ):
+            with self.subTest(path=bad_path), self.assertRaises(release.ReleaseError):
+                release.safe_payload(bad_path, bad_data)
+
+    def test_release_body_respects_prerelease_flag(self):
+        d = definition()
+        d["publication_target"] = {"prerelease": False}
+        text_final = release.release_body(d)
+        self.assertTrue(text_final.startswith("Link-Span release for Shipwright 9.3.0.\n"))
+        self.assertNotIn("Release candidate of Link-Span", text_final)
+        d["publication_target"] = {"prerelease": True}
+        self.assertTrue(release.release_body(d).startswith("Release candidate of Link-Span for Shipwright 9.3.0.\n"))
+        del d["publication_target"]
+        self.assertTrue(release.release_body(d).startswith("Release candidate of Link-Span for Shipwright 9.3.0.\n"))
+
 
 if __name__ == "__main__":
     unittest.main()
