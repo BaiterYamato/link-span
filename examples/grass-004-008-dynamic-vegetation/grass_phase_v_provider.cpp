@@ -221,7 +221,11 @@ struct Patch {
     uint64_t roadUnknown = 0;  // Fora das capturas: vale o material e, sem ele, os segmentos antigos.
     // Material do chão em cada acerto elegível; a última posição conta "desconhecido".
     std::array<uint64_t, 17> floorMaterials{};
-    std::array<uint64_t, 64> floorTypes{}; // Diagnóstico: índice do tipo de superfície nos acertos elegíveis.
+    struct FloorTypeSample {
+        uint64_t count = 0;
+        SurfaceType attributes{};
+    };
+    std::array<FloorTypeSample, 64> floorTypes{};
     uint64_t lingering = 0;
     uint64_t worldQueries = 0;
     uint64_t missingFloor = 0;
@@ -671,6 +675,7 @@ constexpr u32 STATIC_LIST_END = 0xFFFFFFFFu; // SS_NULL do SoH Unbound (índices
 struct FloorSurface {
     uint8_t material = grassv::UNKNOWN_FLOOR_MATERIAL;
     int32_t type = -1; // Índice em surfaceTypeList.
+    const SurfaceType* attributes = nullptr;
 };
 
 FloorSurface StaticFloorSurface(const CollisionContext& col, float x, float y, float z, float tolerance) {
@@ -720,7 +725,8 @@ FloorSurface StaticFloorSurface(const CollisionContext& col, float x, float y, f
         const float gap = std::fabs(height - y);
         if (gap < best) {
             best = gap;
-            found.material = header->surfaceTypeList[poly.type].material;
+            found.attributes = &header->surfaceTypeList[poly.type];
+            found.material = found.attributes->material;
             found.type = poly.type;
         }
     }
@@ -769,7 +775,11 @@ bool SamplePlant(Patch& patch, const grassv::Candidate& candidate, Plant& plant)
                                     : FloorSurface{};
     const uint8_t material = center.material;
     ++patch.floorMaterials[material < 16u ? material : 16u];
-    if (center.type >= 0 && center.type < static_cast<int32_t>(patch.floorTypes.size())) ++patch.floorTypes[center.type];
+    if (center.attributes && center.type >= 0 && center.type < static_cast<int32_t>(patch.floorTypes.size())) {
+        auto& sample = patch.floorTypes[center.type];
+        ++sample.count;
+        sample.attributes = *center.attributes;
+    }
     int outside = 0;
     if (material != grassv::UNKNOWN_FLOOR_MATERIAL && !grassv::GrassMaterial(material)) {
         ++patch.maskedMaterial;
@@ -1622,10 +1632,9 @@ ShipNativeStatus SHIP_NATIVE_CALL Status(void* user, const char*, uint32_t lengt
     // isSoft/cavalo) e a superfície sob o Link.
     char types[1024] = "none";
     char under[160] = "none";
-    if (const auto* col = SceneCollision(patch); col && col->colHeader && col->colHeader->surfaceTypeList) {
-        const SurfaceType* list = col->colHeader->surfaceTypeList;
-        const auto describe = [list](char* out, size_t size, int32_t index, uint64_t count) {
-            const SurfaceType& s = list[index];
+    const auto* play = patch.active ? static_cast<const PlayState*>(patch.engine->get_play_state()) : nullptr;
+    if (play && play->sceneNum == patch.hyruleFieldScene) {
+        const auto describe = [](char* out, size_t size, int32_t index, uint64_t count, const SurfaceType& s) {
             return std::snprintf(out, size, "%d:%llu:%u/%u/%u/%d/%d/%u/%u", static_cast<int>(index),
                                  static_cast<unsigned long long>(count), static_cast<unsigned>(s.material),
                                  static_cast<unsigned>(s.floorProperty), static_cast<unsigned>(s.echo),
@@ -1634,21 +1643,26 @@ ShipNativeStatus SHIP_NATIVE_CALL Status(void* user, const char*, uint32_t lengt
         };
         size_t used = 0;
         for (size_t t = 0; t < patch.floorTypes.size() && used + 64 < sizeof(types); ++t) {
-            if (!patch.floorTypes[t]) continue;
+            const auto& sample = patch.floorTypes[t];
+            if (!sample.count) continue;
             if (used) types[used++] = ',';
-            const int wrote = describe(types + used, sizeof(types) - used, static_cast<int32_t>(t), patch.floorTypes[t]);
+            const int wrote = describe(types + used, sizeof(types) - used, static_cast<int32_t>(t), sample.count,
+                                       sample.attributes);
             if (wrote > 0) used += static_cast<size_t>(wrote);
         }
         if (auto* player = static_cast<Player*>(patch.engine->get_player()); player && patch.world) {
             ShipOotWorldHitV1 hit{sizeof(ShipOotWorldHitV1)};
             const auto& p = player->actor.world.pos;
             if (patch.world->raycast_floor(p.x, p.y + 40.0f, p.z, &hit) == SHIP_NATIVE_OK && hit.hit) {
-                const auto surface = StaticFloorSurface(*col, p.x, hit.pos[1], p.z, 4.0f);
-                if (surface.type >= 0) {
+                const auto surface = StaticFloorSurface(play->colCtx, p.x, hit.pos[1], p.z, 4.0f);
+                if (surface.attributes) {
                     const int road = static_cast<int>(grassv::roads::Sample(p.x, hit.pos[1], p.z));
                     const int wrote = std::snprintf(under, sizeof(under), "%.0f,%.0f,%.0f/road%d=", p.x, hit.pos[1],
                                                     p.z, road);
-                    if (wrote > 0) describe(under + wrote, sizeof(under) - static_cast<size_t>(wrote), surface.type, 0);
+                    if (wrote > 0) {
+                        describe(under + wrote, sizeof(under) - static_cast<size_t>(wrote), surface.type, 0,
+                                 *surface.attributes);
+                    }
                 }
             }
         }
