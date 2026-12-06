@@ -123,11 +123,15 @@ The checks are named in English in both locales:
 | Check | What it inspects |
 | --- | --- |
 | `Manifest` | The mod's manifest |
+| `Engine` | SDK v1 `engine` key, for every mod: failure for a value other than `"upstream"`/`"extended"` or for `engine` inside a `[table]`; warning when a legacy `api` (< 1.0) omits it, because the host then resolves it to `"extended"`. `validate` (fallback) refuses the same failures |
 | `Provider` | Whether `[provider]` is present; mods without it pass without native checks |
 | `ABI` | `abi_version` between 1.0 and this core's `ship_native_abi.h` minor (1.4) |
 | `Kind` | Core-extension `kind` / `load_phase` rules |
 | `Fingerprints` | `host_fingerprints` rules; with `--host`, warns if the executable's SHA-256 is not listed |
-| `Layout` | `host_layout_id` rules: 64 hex digits, only in a `core_extension` with ABI 1.4; warns when a 1.4 core extension has neither layout nor fingerprints |
+| `Deprecated` | Warning: `host_fingerprints` is deprecated (SDK v1 D13) |
+| `Layout` | `host_layout_id` rules: 64 hex digits, in any provider with ABI 1.4 (SDK v1 D15); warns when a 1.4 core extension has neither layout nor fingerprints |
+| `Internal` | `internal_access`: only in a `pre_game` core extension with ABI 1.4 and `host_layout_id` |
+| `Pins` | `patch_pins` and `patch_pins_sha256` together, only with `internal_access`; the file exists and matches the SHA-256 |
 | `win64 library` | A relative, contained and existing `win64` library; x86-64 PE marked as a DLL |
 | `Exports` | Exported `ShipNative_Query` |
 | `Imports` | Failure for links to the executable, Lua or shiplua; warning for a debug CRT |

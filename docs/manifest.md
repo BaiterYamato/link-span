@@ -63,7 +63,9 @@ It does not implement caret, tilde, wildcard, hyphen or OR ranges (`^`, `~`, `*`
 
 The host turns the extended engine on at boot only if **at least one loaded mod** resolves to `"extended"`. Otherwise the log keeps `Link-Span: motor do upstream`. Rejected mods, mods that fail to load, SDK tools and loose `.o2r` files never count. The choice is made once per session.
 
-Without the key, `api` decides. A mod whose `api` requires 1.0 or later (for example `>=1.0 <2.0`) resolves to `"upstream"`. A legacy mod (`api` below 1.0, for example `>=0.5.0 <0.6.0`) resolves to `"extended"`, so current mods keep their behavior; the host logs a warning asking for the key, and the validator prints the same warning. Any other value (wrong case, empty, a number) is rejected: `invalid field 'engine': must be "upstream" or "extended"`.
+Declare `"extended"` only when the mod uses the wider limits or types of Unbound (D18); cosmetic, UI, audio, asset and tool mods (for example `linkspan.tools.fly_camera`) declare `"upstream"`. `engine` must be a top-level key: written after a `[table]` header it belongs to that table, and the parser and `shipmod` refuse it there instead of ignoring it (D17).
+
+Without the key, `api` decides. A mod whose `api` requires 1.0 or later (for example `>=1.0 <2.0`, or the pre-release `>=1.0.0-alpha.1`, D17) resolves to `"upstream"`. A legacy mod (`api` below 1.0, for example `>=0.5.0 <0.6.0`) resolves to `"extended"`, so current mods keep their behavior; the host logs a warning asking for the key, and the validator prints the same warning. Any other value (wrong case, empty, a number) is rejected: `invalid field 'engine': must be "upstream" or "extended"`.
 
 `games = ["oot", "mm"]` means the mod supports either host; it does not require both installations. `requires_both_games = true` is a separate hard requirement. The launcher rejects a dual-world mod with only one game's assets (exit 8), and the host also checks game availability. Put these top-level fields **before** table headers: a field written after `[capabilities]` belongs to that table until the next header.
 
@@ -166,14 +168,16 @@ Lua-only mods normally omit these. They are listed here for manifest completenes
 | `[provider].win64` | Optional platform path string |
 | `[provider].linux64` | Optional platform path string |
 | `[provider].macos` | Optional platform path string |
-| `[provider].host_fingerprints` | Optional array of 1–32 hexadecimal SHA-256 hashes, each 64 characters; requires `core_extension` with ABI `"1.3"` or `"1.4"` |
-| `[provider].host_layout_id` | Optional 64-character hexadecimal layout id; requires `core_extension` with ABI `"1.4"` |
+| `[provider].host_fingerprints` | **Deprecated** (internal). Optional array of 1–32 hexadecimal SHA-256 hashes, each 64 characters; requires `core_extension` with ABI `"1.3"` or `"1.4"` |
+| `[provider].host_layout_id` | Optional 64-character hexadecimal layout id; requires provider ABI `"1.4"` (any `kind`, SDK v1 D15) |
+| `[provider].internal_access` | Internal. Name of an internal symbol list the host offers (`"nei-core"`); requires a `pre_game` `core_extension` with ABI `"1.4"` and `host_layout_id` |
+| `[provider].patch_pins`, `patch_pins_sha256` | Internal. Path of the per-function pin file and its SHA-256; both together, and only with `internal_access` |
 
 At least one platform path is required. Paths are 1–1024 characters, relative, use forward slashes, and exclude absolute roots, backslashes, colons, NUL, `.`/`..` path components, duplicate separators and a trailing slash. Unknown provider keys are rejected. A provider manifest must require API **at least 0.5.0**; a range such as `>=0.1 <0.6` is not sufficient for it.
 
 `kind = "core_extension"` requires `load_phase = "pre_game"` and provider ABI `"1.1"`, `"1.2"`, `"1.3"` or `"1.4"`. A normal `kind = "mod"` cannot use `pre_game`. These conditions are schema/parser constraints, not instructions for Lua mods to select a native loading phase.
 
-`host_fingerprints` lists executables authorized for private symbols and detours (ABI 1.3 and 1.4). `host_layout_id` (ABI 1.4) authorizes only public symbols, on any executable built with that layout. An ordinary mod cannot declare either. A nonmatching value makes the corresponding calls return `UNSUPPORTED`; it does not block loading. See [native-providers.md](native-providers.md#public-symbols-abi-14).
+`host_layout_id` (ABI 1.4) is the layout id of the SDK the provider was built with. Since SDK v1 any native provider with ABI 1.4 may declare it (D15), and every mod that converts a game pointer or uses the public symbol catalog must: on a host with another layout id the loader disables the mod before its DLL loads (D4). For a `pre_game` core extension it also authorizes public symbols, on any executable built with that layout. `host_fingerprints` lists executables authorized for private symbols and detours (ABI 1.3 and 1.4); it is deprecated, because the package then works on one `soh.exe` build only: use `internal_access` + `host_layout_id` (+ `patch_pins` for detours) instead (D13). See [native-providers.md](native-providers.md#public-symbols-abi-14). Stability level of each key: `docs/sdk-api-levels.md` in the host repository.
 
 ## Schema, parser and loader are different checks
 

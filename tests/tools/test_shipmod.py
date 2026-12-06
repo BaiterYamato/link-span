@@ -7,6 +7,7 @@ interpretador Python encontrado pelo CMake.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import sys
 import tempfile
@@ -415,7 +416,9 @@ class NativeDoctorTests(unittest.TestCase):
         cases = [
             ("1.4", core, layout, "Layout", "ok"),
             ("1.3", core, layout, "Layout", "falha"),
-            ("1.4", "", layout, "Layout", "falha"),
+            # SDK v1 D15: an ordinary mod (kind "mod") with ABI 1.4 may declare host_layout_id.
+            ("1.4", "", layout, "Layout", "ok"),
+            ("1.2", "", layout, "Layout", "falha"),
             ("1.4", core, 'host_layout_id = "xyz"', "Layout", "falha"),
             ("1.4", core, "", "Layout", "aviso"),
             ("1.4", core, f'host_fingerprints = ["{"a" * 64}"]', "Fingerprints", "ok"),
@@ -426,10 +429,110 @@ class NativeDoctorTests(unittest.TestCase):
                 mod = self.make_mod(temporary, dll, abi=abi, extra=extra, provider_extra=provider_extra)
                 self.assertEqual(self.statuses(shipmod.check_native_mod(mod)).get(check), expected)
 
+    def test_fingerprints_are_deprecated(self) -> None:
+        dll = build_pe(["ShipNative_Query"], ["KERNEL32.dll"])
+        core = 'kind = "core_extension"\nload_phase = "pre_game"'
+        with tempfile.TemporaryDirectory() as temporary:
+            mod = self.make_mod(temporary, dll, abi="1.4", extra=core,
+                                provider_extra=f'host_fingerprints = ["{"a" * 64}"]')
+            checks = self.statuses(shipmod.check_native_mod(mod))
+        self.assertEqual(checks["Fingerprints"], "ok")
+        self.assertEqual(checks["Deprecated"], "aviso")
+
+    def test_internal_access_rules(self) -> None:
+        dll = build_pe(["ShipNative_Query"], ["KERNEL32.dll"])
+        core = 'kind = "core_extension"\nload_phase = "pre_game"'
+        layout = f'host_layout_id = "{"c" * 64}"'
+        pins = b'[{"name": "Player_Update", "source_sha256": "' + b"d" * 64 + b'"}]\n'
+        pins_sha = hashlib.sha256(pins).hexdigest()
+        pin_keys = f'patch_pins = "provider/patch-pins.json"\npatch_pins_sha256 = "{pins_sha}"'
+        cases = [
+            ("1.4", core, f'{layout}\ninternal_access = "nei-core"', "Internal", "ok"),
+            ("1.4", core, 'internal_access = "nei-core"', "Internal", "falha"),
+            ("1.4", "", f'{layout}\ninternal_access = "nei-core"', "Internal", "falha"),
+            ("1.3", core, 'internal_access = "nei-core"', "Internal", "falha"),
+            ("1.4", core, f'{layout}\ninternal_access = "nei-core"\n{pin_keys}', "Pins", "ok"),
+            ("1.4", core, f'{layout}\n{pin_keys}', "Pins", "falha"),
+            ("1.4", core, f'{layout}\ninternal_access = "nei-core"\npatch_pins = "provider/patch-pins.json"',
+             "Pins", "falha"),
+            ("1.4", core, f'{layout}\ninternal_access = "nei-core"\npatch_pins = "provider/patch-pins.json"\n'
+                          f'patch_pins_sha256 = "{"0" * 64}"', "Pins", "falha"),
+        ]
+        for abi, extra, provider_extra, check, expected in cases:
+            with self.subTest(abi=abi, extra=extra, provider_extra=provider_extra), \
+                    tempfile.TemporaryDirectory() as temporary:
+                mod = self.make_mod(temporary, dll, abi=abi, extra=extra, provider_extra=provider_extra)
+                (mod / "provider" / "patch-pins.json").write_bytes(pins)
+                self.assertEqual(self.statuses(shipmod.check_native_mod(mod)).get(check), expected)
+
     def test_lua_mod_has_nothing_to_validate(self) -> None:
         code, out, _ = run_cli(["doctor", str(REPO_ROOT / "tests" / "fixtures" / "mods" / "hello-runtime")])
         self.assertEqual(code, shipmod.EXIT_OK, out)
         self.assertIn("no [provider]", out)
+
+
+@unittest.skipIf(shipmod.tomllib is None, "requer Python 3.11+ (tomllib)")
+class EngineKeyTests(unittest.TestCase):
+    """SDK v1 D1/D17/D18: value and position of the engine key."""
+
+    BASE = 'id = "teste.engine"\nname = "Teste"\nversion = "1.0.0"\napi = "{api}"\nentrypoint = "main.lua"\n'
+
+    def manifest(self, api: str = ">=1.0 <2.0", top: str = "", tail: str = "") -> dict:
+        return shipmod.tomllib.loads(self.BASE.format(api=api) + top + tail)
+
+    @staticmethod
+    def engine_status(data: dict) -> list[str]:
+        return [status for status, name, _ in shipmod.check_engine(data) if name == "Engine"]
+
+    def test_api_requires_v1(self) -> None:
+        for api, expected in ((">=1.0 <2.0", True), (">=1.0.0-alpha.1", True), ("=1.2.0", True),
+                              (">0.9", False), (">=0.5.0 <0.6.0", False), ("<1.0", False), ("<=2.0", False),
+                              (">=0.5 <1.0", False), (None, False)):
+            with self.subTest(api=api):
+                self.assertEqual(shipmod.api_requires_v1(api), expected)
+
+    def test_valid_values(self) -> None:
+        for value in ("upstream", "extended"):
+            with self.subTest(value=value):
+                self.assertEqual(self.engine_status(self.manifest(top=f'engine = "{value}"\n')), ["ok"])
+
+    def test_invalid_values_are_refused(self) -> None:
+        for value in ('"turbo"', '"Upstream"', '""', "1", "true", '["upstream"]'):
+            with self.subTest(value=value):
+                self.assertEqual(self.engine_status(self.manifest(top=f"engine = {value}\n")), ["falha"])
+
+    def test_engine_inside_a_table_is_refused(self) -> None:
+        for section in ("provider", "host", "capabilities", "load", "permissions", "limits", "resources"):
+            with self.subTest(section=section):
+                data = self.manifest(tail=f'[{section}]\nengine = "upstream"\n')
+                self.assertIn("falha", self.engine_status(data))
+        data = self.manifest(tail='[[dependencies]]\nid = "x"\nengine = "upstream"\n')
+        self.assertIn("falha", self.engine_status(data))
+
+    def test_default_follows_api(self) -> None:
+        self.assertEqual(self.engine_status(self.manifest(api=">=1.0 <2.0")), ["ok"])
+        self.assertEqual(self.engine_status(self.manifest(api=">=1.0.0-alpha.1 <2.0.0")), ["ok"])
+        self.assertEqual(self.engine_status(self.manifest(api=">=0.5.0 <0.6.0")), ["aviso"])
+
+    def test_validate_fallback_refuses_bad_engine(self) -> None:
+        with mock.patch.object(shipmod, "find_repo_tool", return_value=None), \
+                tempfile.TemporaryDirectory() as temporary:
+            manifest = Path(temporary) / "manifest.toml"
+            for top, tail, expected in (('engine = "upstream"\n', "", shipmod.EXIT_OK),
+                                        ('engine = "turbo"\n', "", shipmod.EXIT_FAILURE),
+                                        ("", '[host]\nengine = "upstream"\n', shipmod.EXIT_FAILURE)):
+                with self.subTest(top=top, tail=tail):
+                    manifest.write_text(self.BASE.format(api=">=1.0 <2.0") + top + tail, encoding="utf-8")
+                    code, _, err = run_cli(["validate", str(manifest)])
+                    self.assertEqual(code, expected, err)
+
+    def test_doctor_reports_engine_for_native_mods(self) -> None:
+        dll = build_pe(["ShipNative_Query"], ["KERNEL32.dll"])
+        with tempfile.TemporaryDirectory() as temporary:
+            mod = NativeDoctorTests().make_mod(temporary, dll, abi="1.4",
+                                               provider_extra='engine = "extended"')
+            checks = shipmod.check_native_mod(mod)
+        self.assertIn(("falha", "Engine"), [(status, name) for status, name, _ in checks])
 
 
 if __name__ == "__main__":
