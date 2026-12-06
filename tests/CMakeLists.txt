@@ -225,12 +225,36 @@ add_test(NAME hello_world_packaging_tests
     COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/conformance/test_package_hello_world.py")
 
+# As fixtures antigas declaram api < 1.0: --host-api simula o host da época, para testar só a estrutura.
 add_test(NAME validator_valid_file
-    COMMAND shiplua_manifest_validator
+    COMMAND shiplua_manifest_validator --host-api 0.1.0
         "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/manifest/valid-minimal.toml")
 add_test(NAME validator_valid_directory
-    COMMAND shiplua_manifest_validator
+    COMMAND shiplua_manifest_validator --host-api 0.5.0
         "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/validator/valid-mod")
+
+# SDK v1 D42: o validador confere a faixa api contra a API do host (padrão: kApiVersion deste build).
+add_test(NAME validator_api_range_host_default
+    COMMAND shiplua_manifest_validator "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/mods/hello-world")
+set_tests_properties(validator_api_range_host_default PROPERTIES
+    PASS_REGULAR_EXPRESSION "Valid: [^\n]*id=" FAIL_REGULAR_EXPRESSION "Invalid:")
+add_test(NAME validator_api_range_host_1_0_0
+    COMMAND shiplua_manifest_validator --host-api 1.0.0
+        "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/mods/hello-world")
+set_tests_properties(validator_api_range_host_1_0_0 PROPERTIES
+    PASS_REGULAR_EXPRESSION "Valid: [^\n]*id=" FAIL_REGULAR_EXPRESSION "Invalid:")
+add_test(NAME validator_api_range_host_0_5_0
+    COMMAND shiplua_manifest_validator --host-api 0.5.0
+        "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/mods/hello-world")
+set_tests_properties(validator_api_range_host_0_5_0 PROPERTIES
+    PASS_REGULAR_EXPRESSION "Invalid: [^\n]*mod API range '>=1\\.0\\.0 <2\\.0\\.0' does not include host API 0\\.5\\.0"
+    FAIL_REGULAR_EXPRESSION "Valid: ")
+add_test(NAME validator_api_range_old_mod_current_host
+    COMMAND shiplua_manifest_validator
+        "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/manifest/engine-legacy-default.toml")
+set_tests_properties(validator_api_range_old_mod_current_host PROPERTIES
+    PASS_REGULAR_EXPRESSION "Invalid: [^\n]*mod API range '>=0\\.5\\.0 <0\\.6\\.0' does not include host API 1\\.0\\.0"
+    FAIL_REGULAR_EXPRESSION "Valid: ")
 add_test(NAME validator_invalid_manifest
     COMMAND shiplua_manifest_validator
         "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/manifest/invalid-version.toml")
@@ -250,8 +274,13 @@ foreach(engine_case IN LISTS SHIPLUA_ENGINE_CASES)
     string(SUBSTRING "${engine_case}" 0 ${engine_sep} engine_name)
     math(EXPR engine_sep "${engine_sep} + 1")
     string(SUBSTRING "${engine_case}" ${engine_sep} -1 engine_regex)
+    # As fixtures v1 pedem >=1.0; as legadas pedem 0.5.x e só cabem num host 0.5.0.
+    set(engine_host_api 1.0.0)
+    if(engine_name MATCHES "^(legacy-default|upstream|invalid)$")
+        set(engine_host_api 0.5.0)
+    endif()
     add_test(NAME validator_engine_${engine_name}
-        COMMAND shiplua_manifest_validator
+        COMMAND shiplua_manifest_validator --host-api ${engine_host_api}
             "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/manifest/engine-${engine_name}.toml")
     set_tests_properties(validator_engine_${engine_name} PROPERTIES
         PASS_REGULAR_EXPRESSION "${engine_regex}")
