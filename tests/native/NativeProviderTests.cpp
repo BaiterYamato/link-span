@@ -1,4 +1,5 @@
 #include <chrono>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -7,6 +8,7 @@
 #include <stdexcept>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include <miniz.h>
 #include "shiplua/host/ModHost.h"
@@ -14,10 +16,13 @@
 #include "shiplua/native/NativeDiagnostics.h"
 #ifdef _WIN32
 #include <windows.h>
+#include <winioctl.h>
 #else
 #include <dlfcn.h>
 #endif
 #include "FixtureService.h"
+
+namespace ShipLua { const char* CurrentNativeInitOwner() noexcept; }
 
 namespace fs = std::filesystem;
 using namespace ShipLua;
@@ -33,7 +38,7 @@ void Run(ModHost& host, const std::string& id, const std::string& source) {
     Check(result.isOk(), result.message);
 }
 std::string ManifestText(const std::string& id) {
-    return "id='" + id + "'\nname='Native test'\nversion='1.0.0'\napi='>=0.5 <1.0'\n"
+    return "id='" + id + "'\nname='Native test'\nversion='1.0.0'\napi='>=1.0.0 <2.0.0'\n"
            "entrypoint='main.lua'\ngames=['oot','mm']\n";
 }
 std::string ProviderText(const std::string& library = "provider/module.bin",
@@ -73,10 +78,63 @@ bool IsLibraryLoaded(const fs::path& path) {
     return true;
 #endif
 }
+#ifdef _WIN32
+// Junção NTFS (mount point) sem cmd nem privilégio de symlink. Remover com RemoveJunction: apaga só o link.
+bool MakeJunction(const fs::path& link, const fs::path& target) {
+    std::error_code error;
+    if (!fs::create_directory(link, error) || error) return false;
+    const std::wstring print = fs::absolute(target).lexically_normal().wstring();
+    const std::wstring substitute = L"\\??\\" + print;
+    const size_t pathBytes = (substitute.size() + 1 + print.size() + 1) * sizeof(wchar_t);
+    std::vector<unsigned char> buffer(16 + pathBytes, 0);
+    auto put16 = [&](size_t offset, size_t value) {
+        buffer[offset] = static_cast<unsigned char>(value & 0xFF);
+        buffer[offset + 1] = static_cast<unsigned char>((value >> 8) & 0xFF);
+    };
+    const DWORD tag = IO_REPARSE_TAG_MOUNT_POINT;
+    std::memcpy(buffer.data(), &tag, sizeof(tag));
+    put16(4, 8 + pathBytes);                                       // ReparseDataLength
+    put16(8, 0);                                                   // SubstituteNameOffset
+    put16(10, substitute.size() * sizeof(wchar_t));                // SubstituteNameLength
+    put16(12, (substitute.size() + 1) * sizeof(wchar_t));          // PrintNameOffset
+    put16(14, print.size() * sizeof(wchar_t));                     // PrintNameLength
+    std::memcpy(buffer.data() + 16, substitute.c_str(), substitute.size() * sizeof(wchar_t));
+    std::memcpy(buffer.data() + 16 + (substitute.size() + 1) * sizeof(wchar_t), print.c_str(),
+                print.size() * sizeof(wchar_t));
+    HANDLE handle = CreateFileW(link.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+                                FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (handle == INVALID_HANDLE_VALUE) {
+        RemoveDirectoryW(link.c_str());
+        return false;
+    }
+    DWORD returned = 0;
+    const bool ok = DeviceIoControl(handle, FSCTL_SET_REPARSE_POINT, buffer.data(),
+                                    static_cast<DWORD>(buffer.size()), nullptr, 0, &returned, nullptr) != 0;
+    CloseHandle(handle);
+    if (!ok) RemoveDirectoryW(link.c_str());
+    return ok;
+}
+void RemoveJunction(const fs::path& link) {
+    RemoveDirectoryW(link.c_str());
+}
+#endif
 }
 
 int main(int argc, char** argv) {
     if (argc != 13) return 2;
+    Check(CurrentNativeInitOwner() == nullptr, "no native init outside scope");
+    {
+        const NativeActivityScope init("test.init", "init", nullptr);
+        Check(CurrentNativeInitOwner() && std::string(CurrentNativeInitOwner()) == "test.init",
+              "init scope exposes its owner");
+        {
+            const NativeActivityScope hook("test.init", "hook", "test");
+            Check(CurrentNativeInitOwner() == nullptr, "nested hook is not provider init");
+        }
+        Check(CurrentNativeInitOwner() && std::string(CurrentNativeInitOwner()) == "test.init",
+              "init owner restored after nested scope");
+    }
+    Check(CurrentNativeInitOwner() == nullptr, "init owner cleared after scope");
     const auto root = fs::temp_directory_path() / ("shiplua-native-" +
         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     fs::create_directories(root);
@@ -596,6 +654,11 @@ int main(int argc, char** argv) {
             makePublic("hashonly", "1.4", otherLayout + pinned, argv[12]);
             makePublic("legacy", "1.3", {}, argv[12]);
             makePublic("old", "1.4", layoutLine, argv[11]);
+            // SDK v1 (D4): id divergente desliga o mod antes da DLL. A biblioteca inválida prova que LoadLibrary
+            // nem é tentado: a falha tem de ser a do layout.
+            makePublic("otherbin", "1.4", otherLayout, argv[12]);
+            std::ofstream(publicRoot / "otherbin/provider/module.bin", std::ios::binary | std::ios::trunc)
+                << "not a library";
             {
                 ModHost host(context, {}, publicPolicy);
                 Check(host.LoadModFromDirectory((publicRoot / "only").string()).isOk(), "public-only provider loads");
@@ -606,11 +669,21 @@ int main(int argc, char** argv) {
                 report(host, "mixed", "fn=0:2000 var=0:3000 qual=0:5000 priv=0:4000 miss=2:0 ins=0");
                 Check(installs == 1, "fingerprint authorizes the patch on a public address");
                 Check(host.UnloadMod("test.public.mixed").isOk() && removes == 1, "mixed unload removes its patch");
-                Check(host.LoadModFromDirectory((publicRoot / "other").string()).isOk(), "other layout still loads");
-                report(host, "other", "fn=2:0 var=2:0 qual=2:0 priv=2:0 miss=2:0 ins=2");
                 const auto lookups = publicLookups;
-                Check(host.LoadModFromDirectory((publicRoot / "hashonly").string()).isOk(), "hash-only 1.4 loads");
-                report(host, "hashonly", "fn=2:0 var=2:0 qual=0:5000 priv=0:4000 miss=2:0 ins=1");
+                const auto installsBefore = installs;
+                const auto other = host.LoadModFromDirectory((publicRoot / "other").string());
+                Check(!other.isOk() && other.message.find("host_layout_id") != std::string::npos &&
+                          other.message.find("disabled before loading its library") != std::string::npos &&
+                          !host.IsLoaded("test.public.other"),
+                      "other layout is disabled with a clear reason");
+                Check(!IsLibraryLoaded(publicRoot / "other/provider/module.bin"), "other layout never maps the DLL");
+                const auto otherBin = host.LoadModFromDirectory((publicRoot / "otherbin").string());
+                Check(!otherBin.isOk() && otherBin.message.find("host_layout_id") != std::string::npos,
+                      "layout check runs before LoadLibrary");
+                const auto hashOnly = host.LoadModFromDirectory((publicRoot / "hashonly").string());
+                Check(!hashOnly.isOk() && hashOnly.message.find("host_layout_id") != std::string::npos &&
+                          installs == installsBefore,
+                      "hash pin does not override a divergent layout");
                 Check(host.LoadModFromDirectory((publicRoot / "legacy").string()).isOk(), "1.3 manifest, 1.4 DLL");
                 report(host, "legacy", "fn=2:0 var=2:0 qual=2:0 priv=2:0 miss=2:0 ins=2");
                 Check(publicLookups == lookups, "different layout or 1.3 manifest never consults the catalog");
@@ -660,6 +733,13 @@ int main(int argc, char** argv) {
                     manifest.provider->hostLayoutId = std::string(64, 'C');
                     Check(callReport(manifest) == "fn=0:2000 var=0:3000 qual=2:0 priv=2:0 miss=2:0 ins=2",
                           "direct load compares the layout without case");
+                    manifest.provider->hostLayoutId = std::string(63, 'c') + "d";
+                    Check(callReport(manifest).starts_with("load: host_layout_id cccccccccccc... differs"),
+                          "direct load disables a divergent layout");
+                    manifest.provider->hostLayoutId.clear();
+                    Check(callReport(manifest) == "fn=2:0 var=2:0 qual=2:0 priv=2:0 miss=2:0 ins=2",
+                          "direct load without host_layout_id is unaffected");
+                    manifest.provider->hostLayoutId = std::string(64, 'C');
                     manifest.kind = ModKind::Mod;
                     manifest.loadPhase = ModLoadPhase::Runtime;
                     Check(callReport(manifest) == "fn=2:0 var=2:0 qual=2:0 priv=2:0 miss=2:0 ins=2",
@@ -875,6 +955,45 @@ int main(int argc, char** argv) {
                 std::cout << "Symlink test skipped: OS denied creating the fixture (" << error.message() << ").\n";
             }
         }
+#ifdef _WIN32
+        {   // SDK v1 (D9): junção acima da raiz do mod é aceita; junção na raiz ou dentro do mod continua recusada.
+            const auto real = root / ("junction-real-" + game);
+            const auto via = root / ("junction-via-" + game);
+            MakeMod(real / "mod", argv[1], "test.native");
+            MakeMod(real / "inner", argv[1], "test.native");
+            fs::rename(real / "inner/provider", real / "inner/provider-real");
+            const bool viaMade = MakeJunction(via, real);
+            const bool innerMade = MakeJunction(real / "inner/provider", real / "inner/provider-real");
+            const bool rootMade = MakeJunction(real / "linked-root", real / "mod");
+            Check(viaMade && innerMade && rootMade, "create junction fixtures");
+            if (viaMade) {
+                ModHost host(context, {}, policy);
+                const auto result = host.LoadModFromDirectory((via / "mod").string());
+                Check(result.isOk(), "accept native mod whose path goes through a junction: " + result.message);
+                if (result.isOk()) {
+                    Run(host, "test.native", "assert(require('ship').native.call('echo','junction')=='junction')");
+                    Check(host.UnloadMod("test.native").isOk(), "unload mod loaded through a junction");
+                }
+                const auto direct = NativeProvider::Load(
+                    *ParseManifestString(ManifestText("test.native") + ProviderText()).value, via / "mod", policy);
+                Check(direct.isOk(), "provider load through a junction ancestor");
+            }
+            if (innerMade) {
+                ModHost host(context, {}, policy);
+                const auto result = host.LoadModFromDirectory((real / "inner").string());
+                Check(result.code == ErrorCode::PermissionDenied, "reject junction inside the mod");
+                RemoveJunction(real / "inner/provider");
+            }
+            if (rootMade) {
+                ModHost host(context, {}, policy);
+                const auto result = host.LoadModFromDirectory((real / "linked-root").string());
+                Check(result.code == ErrorCode::PermissionDenied, "reject junction as the mod root");
+                RemoveJunction(real / "linked-root");
+            }
+            if (viaMade) RemoveJunction(via);
+            Check(service.initialized == service.shutdown, "junction providers shut down");
+        }
+#endif
     }
     for (const std::string path : {"../escape.dll", "/absolute.dll", "C:/evil.dll", "a/../../evil.dll", "a\\evil.dll", "a/./evil.dll"}) {
         Check(!ParseManifestString(ManifestText("test.invalid")+ProviderText(path)).isOk(), "reject path " + path);
@@ -894,7 +1013,7 @@ int main(int argc, char** argv) {
     Check(!ParseManifestString(ManifestText("test.invalid")+
         "load_phase='pre_game'\n"+ProviderText()).isOk(),
         "pre_game phase is reserved for core extensions");
-    {   // ABI 1.4 (RFC 0029): host_layout_id só em core extension 1.4; fingerprints em 1.3 e 1.4.
+    {   // ABI 1.4 (RFC 0029): host_layout_id em provider 1.4 (D15); fingerprints em core extension 1.3 e 1.4.
         const std::string core = "kind='core_extension'\nload_phase='pre_game'\n";
         const std::string layout = "host_layout_id='" + std::string(64, 'C') + "'\n";
         const auto v14 = ProviderText("provider/module.bin", "1.4");
@@ -910,8 +1029,9 @@ int main(int argc, char** argv) {
         Check(!ParseManifestString(ManifestText("test.layout") + core +
                                    ProviderText("provider/module.bin", "1.3") + layout).isOk(),
               "host_layout_id requires ABI 1.4");
-        Check(!ParseManifestString(ManifestText("test.layout") + v14 + layout).isOk(),
-              "host_layout_id requires a core extension");
+        // SDK v1 D15: host_layout_id vale para qualquer provider ABI 1.4, não só core extension.
+        Check(ParseManifestString(ManifestText("test.layout") + v14 + layout).isOk(),
+              "host_layout_id is accepted in an ordinary ABI 1.4 provider (D15)");
         for (const auto& bad : std::vector<std::string>{
                  "host_layout_id='xyz'\n", "host_layout_id='" + std::string(63, 'a') + "'\n",
                  "host_layout_id='" + std::string(64, 'g') + "'\n", "host_layout_id=7\n"}) {
@@ -921,7 +1041,7 @@ int main(int argc, char** argv) {
     }
     for (const std::string range : {">=0.4.1", "*", ">0.4.999", ">=0.5.0-alpha"}) {
         auto source = ManifestText("test.invalid") + ProviderText();
-        source.replace(source.find(">=0.5 <1.0"), std::string(">=0.5 <1.0").size(), range);
+        source.replace(source.find(">=1.0.0 <2.0.0"), std::string(">=1.0.0 <2.0.0").size(), range);
         Check(!ParseManifestString(source).isOk(), "native range excludes legacy versions: " + range);
     }
     // Arquivos de teste exclusivamente sob diretório temporário único desta execução.

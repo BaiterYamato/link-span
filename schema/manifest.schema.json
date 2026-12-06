@@ -64,6 +64,11 @@
       "default": "runtime",
       "description": "Lifecycle phase. pre_game is reserved for core_extension modules."
     },
+    "engine": {
+      "type": "string",
+      "enum": ["upstream", "extended"],
+      "description": "SDK v1 (D1): game engine the mod needs. upstream = unmodified game engine; extended = Link-Span extended engine. If omitted: api >= 1.0 resolves to upstream; legacy api < 1.0 resolves to extended with a host warning. The extended engine turns on only if at least one loaded mod resolves to extended. Any other value is rejected."
+    },
     "host": {
       "type": "object",
       "description": "Optional per-host version ranges.",
@@ -172,14 +177,30 @@
         },
         "host_fingerprints": {
           "type": "array",
-          "description": "ABI 1.3 e 1.4, só core_extension: SHA-256 dos executáveis em que símbolos privados e patches do escape hatch podem ser usados.",
+          "description": "Depreciado (SDK v1 D13/D7; o host avisa). ABI 1.3 e 1.4, só core_extension: SHA-256 dos executáveis em que símbolos privados e patches do escape hatch podem ser usados. Use internal_access + host_layout_id + patch_pins.",
           "minItems": 1,
           "maxItems": 32,
           "items": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" }
         },
         "host_layout_id": {
           "type": "string",
-          "description": "ABI 1.4, só core_extension: layout id (SHA-256) do SDK com que o provider foi compilado. Igual ao do host, resolve_symbol atende os nomes do catálogo público sem fingerprint.",
+          "description": "ABI 1.4, qualquer provider (SDK v1 D15): layout id (SHA-256) do SDK com que o provider foi compilado. Diferente do host desliga o mod antes de abrir a DLL. Numa core_extension igual ao host, resolve_symbol atende os nomes do catálogo público sem fingerprint.",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "internal_access": {
+          "type": "string",
+          "description": "SDK v1 (D13): nome da lista de acesso interno do host (ex.: nei-core). Só core_extension pre_game ABI 1.4 com host_layout_id. Nomes da lista resolvem sem fingerprint; fora do nível estável.",
+          "pattern": "^[a-z0-9._-]{1,64}$"
+        },
+        "patch_pins": {
+          "type": "string",
+          "description": "SDK v1 (D13): JSON gerado pelo build do provider, [{name, source_sha256}], com o pin (SHA-256 do fonte normalizado) de cada função do host desviada. Exige internal_access e patch_pins_sha256.",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "patch_pins_sha256": {
+          "type": "string",
+          "description": "SDK v1 (D13): SHA-256 do arquivo patch_pins.",
           "pattern": "^[0-9a-fA-F]{64}$"
         },
         "win64": {
@@ -267,11 +288,35 @@
         "properties": { "provider": { "required": ["host_layout_id"] } }
       },
       "then": {
-        "required": ["kind"],
         "properties": {
-          "kind": { "const": "core_extension" },
           "provider": { "properties": { "abi_version": { "const": "1.4" } } }
         }
+      }
+    },
+    {
+      "if": {
+        "required": ["provider"],
+        "properties": { "provider": { "required": ["internal_access"] } }
+      },
+      "then": {
+        "required": ["kind", "load_phase"],
+        "properties": {
+          "kind": { "const": "core_extension" },
+          "load_phase": { "const": "pre_game" },
+          "provider": {
+            "required": ["host_layout_id"],
+            "properties": { "abi_version": { "const": "1.4" } }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["provider"],
+        "properties": { "provider": { "anyOf": [{ "required": ["patch_pins"] }, { "required": ["patch_pins_sha256"] }] } }
+      },
+      "then": {
+        "properties": { "provider": { "required": ["internal_access", "patch_pins", "patch_pins_sha256"] } }
       }
     },
     {

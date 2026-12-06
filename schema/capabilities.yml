@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "api_version": "0.5.0",
+  "api_version": "1.0.0",
   "capabilities": [
     {"name": "core.events", "status": "contract", "hosts": ["oot", "mm"], "description": "Eventos e lifecycle centrais do host.", "description_en": "Core host events and lifecycle."},
     {"name": "hooks.bridge", "status": "contract", "hosts": ["oot", "mm"], "description": "Ponte genérica para os pontos de instrumentação nativos (VB_*/On* do GameInteractor) — eventos hook.* assináveis com ship.events.on e decididos com ship.hooks.result, sem precisar de função nativa dedicada por habilidade.", "description_en": "Generic bridge to the native instrumentation points (GameInteractor VB_*/On*): hook.* events you subscribe to with ship.events.on and decide with ship.hooks.result, without a dedicated native function per ability."},

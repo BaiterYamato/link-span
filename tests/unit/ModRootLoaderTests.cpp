@@ -27,7 +27,7 @@ void WriteText(const std::filesystem::path &path, const std::string &contents) {
 std::string Manifest(const std::string &id, const std::string &extra = {}) {
   return "id = \"" + id + "\"\nname = \"" + id +
          "\"\nversion = \"1.0.0\"\n"
-         "api = \">=0.1 <0.6\"\nentrypoint = \"main.lua\"\n" +
+         "api = \">=1.0.0 <2.0.0\"\nentrypoint = \"main.lua\"\n" +
          extra;
 }
 
@@ -94,7 +94,7 @@ void TestCompatibilityAndFailureIsolation(const std::filesystem::path &root) {
   WriteDirectoryMod(
       mods, "wrong-api",
       "id = \"example.wrong_api\"\nname = \"example.wrong_api\"\n"
-      "version = \"1.0.0\"\napi = \">=1.0 <2.0\"\n"
+      "version = \"1.0.0\"\napi = \">=0.5.0 <0.6.0\"\n"
       "entrypoint = \"main.lua\"\n");
   WriteDirectoryMod(mods, "broken", Manifest("example.broken"),
                     "error('boom')\n");
@@ -207,6 +207,74 @@ void TestInvalidRoot(const std::filesystem::path &root) {
         "missing root should be a top-level error");
 }
 
+// SDK v1 D1: o relatório leva o motor resolvido de cada mod carregado, e só mods carregados contam.
+void TestEngineGate(const std::filesystem::path &root) {
+  const auto mixed = root / "engine-mixed";
+  WriteDirectoryMod(mixed, "legacy",
+                    "id = \"engine.legacy\"\nname = \"engine.legacy\"\nversion = \"1.0.0\"\n"
+                    "api = \">=0.5 <2.0\"\nentrypoint = \"main.lua\"\n");
+  WriteDirectoryMod(mixed, "up", Manifest("engine.up", "engine = \"upstream\"\n"));
+  WriteDirectoryMod(mixed, "ext", Manifest("engine.ext", "engine = \"extended\"\n"));
+  WriteDirectoryMod(mixed, "bad", Manifest("engine.bad", "engine = \"turbo\"\n"));
+  WriteDirectoryMod(mixed, "broken", Manifest("engine.broken", "engine = \"extended\"\n"),
+                    "error('boom')\n");
+  {
+    auto host = MakeHost();
+    auto result = host.LoadModsFromRoot(mixed, root / "cache-engine-mixed");
+    Check(result.isOk(), "engine root should load");
+    if (result.isOk()) {
+      const auto &report = *result.value;
+      Check(report.loadedIds.size() == 3 && report.engines.size() == 3,
+            "legacy, upstream and extended mods load with a resolved engine");
+      const auto legacy = report.engines.find("engine.legacy");
+      Check(legacy != report.engines.end() &&
+                legacy->second.mode == ShipLua::EngineMode::Extended &&
+                legacy->second.legacyDefault,
+            "legacy mod without engine resolves to extended with warning flag");
+      const auto up = report.engines.find("engine.up");
+      Check(up != report.engines.end() &&
+                up->second.mode == ShipLua::EngineMode::Upstream &&
+                !up->second.legacyDefault,
+            "explicit upstream wins over the legacy default");
+      const auto ext = report.engines.find("engine.ext");
+      Check(ext != report.engines.end() &&
+                ext->second.mode == ShipLua::EngineMode::Extended &&
+                !ext->second.legacyDefault,
+            "explicit extended resolves to extended");
+      bool badRejected = false;
+      for (const auto &[key, reason] : report.rejected)
+        badRejected = badRejected || reason.find("invalid field 'engine'") != std::string::npos;
+      Check(badRejected && report.engines.count("engine.bad") == 0,
+            "invalid engine is rejected with a clear reason and never counts");
+      Check(report.rejected.count("engine.broken") == 1 &&
+                report.engines.count("engine.broken") == 0,
+            "mod that fails to load does not count");
+      Check(ShipLua::CountExtendedEngineMods(report) == 2,
+            "legacy + extended count, upstream does not");
+    }
+  }
+
+  const auto upstreamOnly = root / "engine-upstream-only";
+  WriteDirectoryMod(upstreamOnly, "up", Manifest("engine.only_up", "engine = \"upstream\"\n"));
+  {
+    auto host = MakeHost();
+    auto result = host.LoadModsFromRoot(upstreamOnly, root / "cache-engine-up");
+    Check(result.isOk() && result.value->loadedIds.size() == 1 &&
+              ShipLua::CountExtendedEngineMods(*result.value) == 0,
+          "a mod with engine = upstream keeps the upstream engine");
+  }
+
+  const auto empty = root / "engine-empty";
+  std::filesystem::create_directories(empty);
+  {
+    auto host = MakeHost();
+    auto result = host.LoadModsFromRoot(empty, root / "cache-engine-empty");
+    Check(result.isOk() && result.value->loadedIds.empty() &&
+              ShipLua::CountExtendedEngineMods(*result.value) == 0,
+          "no mods keeps the upstream engine");
+  }
+}
+
 } // namespace
 
 int main() {
@@ -222,6 +290,7 @@ int main() {
   TestVLink4DualGameRequirement(root);
   TestLoadedDirectories(root);
   TestInvalidRoot(root);
+  TestEngineGate(root);
 
   std::filesystem::remove_all(root, ignored);
   if (failures != 0) {

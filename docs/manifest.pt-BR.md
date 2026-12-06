@@ -52,6 +52,20 @@ Não implementa faixas caret, tilde, wildcard, hífen ou OR (`^`, `~`, `*`, `1.0
 | `requires_both_games` | Booleano | `false`; `true` exige assets dos dois jogos |
 | `kind` | `"mod"` / `"core_extension"` | `"mod"`; use esse padrão para mods só Lua |
 | `load_phase` | `"runtime"` / `"pre_game"` | `"runtime"`; `pre_game` é reservado para core extensions |
+| `engine` | `"upstream"` / `"extended"` | Omitido: `"upstream"` se `api` exige >= 1.0; `"extended"` com aviso do host se `api` é abaixo de 1.0 (legado) |
+
+### `engine` (SDK v1)
+
+`engine` diz de qual motor do jogo o mod precisa:
+
+- `"upstream"`: o mod roda no motor do jogo sem alterações. Use em mods cosméticos, de interface, áudio e assets.
+- `"extended"`: o mod precisa do motor estendido do Link-Span (limites maiores e o substrato estendido).
+
+O host liga o motor estendido no boot só se **ao menos um mod carregado** resolver para `"extended"`. Caso contrário o log mantém `Link-Span: motor do upstream`. Mods rejeitados, mods que falham ao carregar, ferramentas do SDK e `.o2r` soltos nunca contam. A escolha vale para a sessão inteira.
+
+Declare `"extended"` só quando o mod usa os limites ou tipos alargados do Unbound (D18); mods cosméticos, de interface, áudio, assets e ferramentas (por exemplo `linkspan.tools.fly_camera`) declaram `"upstream"`. `engine` precisa ser chave de topo: escrita depois de um cabeçalho `[tabela]`, ela pertence a essa tabela, e o parser e o `shipmod` a recusam ali em vez de ignorá-la (D17).
+
+Sem a chave, quem decide é `api`. Mod cuja `api` exige 1.0 ou mais (por exemplo `>=1.0 <2.0`, ou a pré-release `>=1.0.0-alpha.1`, D17) resolve para `"upstream"`. Mod legado (`api` abaixo de 1.0, por exemplo `>=0.5.0 <0.6.0`) resolve para `"extended"`, para os mods atuais manterem o comportamento; o host registra um aviso pedindo a chave, e o validador imprime o mesmo aviso. Qualquer outro valor (maiúscula, vazio, número) é recusado: `invalid field 'engine': must be "upstream" or "extended"`.
 
 `games = ["oot", "mm"]` significa que o mod suporta qualquer host; não exige as duas instalações. `requires_both_games = true` é um requisito obrigatório separado. O launcher rejeita um mod dual-world quando só há assets de um jogo (saída 8), e o host também verifica a disponibilidade dos jogos. Coloque esses campos de nível superior **antes** dos cabeçalhos de tabela: um campo após `[capabilities]` pertence a essa tabela até o próximo cabeçalho.
 
@@ -154,14 +168,16 @@ Mods só Lua normalmente omitem esses campos. Estão listados para completar a r
 | `[provider].win64` | String opcional de caminho por plataforma |
 | `[provider].linux64` | String opcional de caminho por plataforma |
 | `[provider].macos` | String opcional de caminho por plataforma |
-| `[provider].host_fingerprints` | Array opcional de 1 a 32 hashes SHA-256 hexadecimais de 64 caracteres; exige `core_extension` com ABI `"1.3"` ou `"1.4"` |
-| `[provider].host_layout_id` | Layout id hexadecimal opcional de 64 caracteres; exige `core_extension` com ABI `"1.4"` |
+| `[provider].host_fingerprints` | **Depreciado** (interno). Array opcional de 1 a 32 hashes SHA-256 hexadecimais de 64 caracteres; exige `core_extension` com ABI `"1.3"` ou `"1.4"` |
+| `[provider].host_layout_id` | Layout id hexadecimal opcional de 64 caracteres; exige ABI de provider `"1.4"` (qualquer `kind`, SDK v1 D15) |
+| `[provider].internal_access` | Interno. Nome de uma lista interna de símbolos que o host oferece (`"nei-core"`); exige `core_extension` `pre_game` com ABI `"1.4"` e `host_layout_id` |
+| `[provider].patch_pins`, `patch_pins_sha256` | Interno. Caminho do arquivo de pins por função e o SHA-256 dele; os dois juntos, e só com `internal_access` |
 
 Pelo menos um caminho de plataforma é obrigatório. Caminhos têm 1–1024 caracteres, são relativos, usam barras normais e excluem raízes absolutas, barras invertidas, dois-pontos, NUL, componentes `.`/`..`, separadores duplicados e barra final. Campos desconhecidos em provider são rejeitados. Um manifesto com provider precisa exigir API **pelo menos 0.5.0**; uma faixa como `>=0.1 <0.6` não basta.
 
 `kind = "core_extension"` exige `load_phase = "pre_game"` e ABI de provider `"1.1"`, `"1.2"`, `"1.3"` ou `"1.4"`. Um `kind = "mod"` normal não pode usar `pre_game`. Essas condições são restrições do schema/parser, não instruções para mods Lua escolherem uma fase nativa de carregamento.
 
-`host_fingerprints` lista os executáveis autorizados para símbolos privados e desvios (ABI 1.3 e 1.4). `host_layout_id` (ABI 1.4) autoriza só símbolos públicos, em qualquer executável compilado com aquele layout. Um mod comum não pode declarar nenhum dos dois. Valor que não corresponde faz as chamadas correspondentes retornarem `UNSUPPORTED`; não impede a carga. Veja [native-providers.pt-BR.md](native-providers.pt-BR.md#símbolos-públicos-abi-14).
+`host_layout_id` (ABI 1.4) é o layout id do SDK com que o provider foi compilado. Desde o SDK v1 qualquer provider nativo com ABI 1.4 pode declará-lo (D15), e todo mod que converte ponteiro do jogo ou usa o catálogo público de símbolos deve: num host com outro layout id o loader desliga o mod antes de a DLL carregar (D4). Numa core extension `pre_game` ele também autoriza símbolos públicos, em qualquer executável compilado com aquele layout. `host_fingerprints` lista os executáveis autorizados para símbolos privados e desvios (ABI 1.3 e 1.4); está depreciado, porque o pacote passa a funcionar num só build do `soh.exe`: use `internal_access` + `host_layout_id` (+ `patch_pins` para desvios) (D13). Veja [native-providers.pt-BR.md](native-providers.pt-BR.md#símbolos-públicos-abi-14). Nível de estabilidade de cada chave: `docs/sdk-api-levels.pt-BR.md` no repositório do host.
 
 ## Schema, parser e loader fazem verificações diferentes
 

@@ -2,6 +2,7 @@
 #include <string>
 #include <vector>
 
+#include "shiplua/generated/ApiBindings.h"
 #include "shiplua/manifest/SemVersion.h"
 
 namespace {
@@ -64,6 +65,15 @@ void TestRanges() {
     auto exact = ShipLua::VersionRange::Parse("=2.4.1");
     Check(exact.isOk() && exact.value->Contains(Parse("2.4.1")), "exact range should match");
     Check(exact.isOk() && !exact.value->Contains(Parse("2.4.2")), "exact range should reject others");
+
+    const auto hostApi = Parse(std::string(ShipLua::Generated::kApiVersion));
+    Check(ShipLua::Generated::kApiVersion == "1.0.0", "host kApiVersion should be 1.0.0");
+    auto sdkV1 = ShipLua::VersionRange::Parse(">=1.0.0 <2.0.0");
+    Check(sdkV1.isOk() && sdkV1.value->Contains(hostApi),
+          ">=1.0.0 <2.0.0 should match host kApiVersion 1.0.0");
+    auto legacy05 = ShipLua::VersionRange::Parse(">=0.5.0 <0.6.0");
+    Check(legacy05.isOk() && !legacy05.value->Contains(hostApi),
+          ">=0.5.0 <0.6.0 should not match host kApiVersion 1.0.0");
 
     const std::vector<std::string> invalid = {"", ">=", "^1.0", ">=01.0", ">=1.0 || <2.0"};
     for (const auto& text : invalid) {

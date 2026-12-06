@@ -70,7 +70,7 @@ std::filesystem::path MakeMod(const std::filesystem::path& root, const std::stri
     const auto directory = root / id;
     std::filesystem::create_directories(directory);
     std::string manifest = "id = \"" + id + "\"\nname = \"Attributes\"\nversion = \"1.0.0\"\n"
-                           "api = \">=0.4 <0.6\"\nentrypoint = \"main.lua\"\n";
+                           "api = \">=1.0.0 <2.0.0\"\nentrypoint = \"main.lua\"\n";
     if (!dependency.empty()) manifest += "[dependencies]\n\"" + dependency + "\" = \">=1.0\"\n";
     Write(directory / "manifest.toml", manifest);
     Write(directory / "main.lua", source);

@@ -4,6 +4,10 @@
 /* ABI C independente do compilador C++, Lua e headers do jogo. */
 #include <stdint.h>
 
+/* SDK v1: níveis estável/experimental/interno de cada membro do runtime
+   (SHIP_NATIVE_RUNTIME_*_STABILITY) e o marcador de depreciação. */
+#include "ship_api_stability.h"
+
 #if defined(_WIN32)
 #define SHIP_NATIVE_EXPORT __declspec(dllexport)
 #define SHIP_NATIVE_CALL __cdecl

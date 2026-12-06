@@ -23,7 +23,7 @@ ShipLua::Manifest MakeManifest() {
     manifest.id = "test.observe";
     manifest.name = "Teste A1";
     manifest.version = "0.1.0";
-    manifest.apiRange = ">=0.5 <0.6";
+    manifest.apiRange = ">=1.0.0 <2.0.0";
     manifest.entrypoint = "main.lua";
     return manifest;
 }
@@ -232,7 +232,7 @@ void CheckRunnerModule(const ShipLua::MockHostOptions& options) {
     {
         std::ofstream file(dir / "manifest.toml");
         file << "id = 'test.observe'\nname = 'Teste A1'\nversion = '0.1.0'\n"
-                "api = '>=0.5 <0.6'\nentrypoint = 'main.lua'\n"
+                "api = '>=1.0.0 <2.0.0'\nentrypoint = 'main.lua'\n"
                 "[permissions]\ngrants = ['world.entities.read', 'world.entities.write']\n";
     }
     { std::ofstream file(dir / "main.lua"); file << "local ship = require('ship')\n"; }

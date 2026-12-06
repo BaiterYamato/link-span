@@ -2,10 +2,13 @@
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <vector>
 
+#include "shiplua/generated/ApiBindings.h"
 #include "shiplua/manifest/ManifestParser.h"
 #include "shiplua/manifest/PackageExtractor.h"
 #include "shiplua/manifest/PackageFormat.h"
+#include "shiplua/manifest/SemVersion.h"
 
 namespace {
 
@@ -28,6 +31,11 @@ std::string MensagemParaAutor(ShipLua::ErrorCode code, const std::string& detalh
         const auto fields = detalhe.find('\'', missing);
         return "missing required field" +
                (fields == std::string::npos ? std::string{} : ": " + detalhe.substr(fields));
+    }
+    // SDK v1 D1: a chave engine leva o motivo, para o autor ver os valores aceitos.
+    const auto invalidEngine = detalhe.find("invalid field 'engine'");
+    if (invalidEngine != std::string::npos) {
+        return detalhe.substr(invalidEngine);
     }
     const auto invalidField = detalhe.find("invalid field '");
     if (invalidField != std::string::npos) {
@@ -116,21 +124,72 @@ ShipLua::Result<ShipLua::Manifest> ValidarEntrada(const std::filesystem::path& e
     return ShipLua::ParseManifestFile((extracted / "manifest.toml").string());
 }
 
+// SDK v1 D42: o mesmo teste do ModHost (api do manifesto x kApiVersion do host). Sem ele o validador
+// aceitava mods que o jogo recusa (D39: host 0.5.0 x mods >=1.0.0 <2.0.0).
+std::string ApiIncompativel(const ShipLua::Manifest& manifest, const ShipLua::SemVersion& hostApi,
+                            const std::string& hostApiTexto) {
+    const auto range = ShipLua::VersionRange::Parse(manifest.apiRange);
+    if (!range.isOk()) {
+        return "invalid field 'api': '" + manifest.apiRange + "' is not a version range";
+    }
+    if (!range.value->Contains(hostApi)) {
+        return "mod API range '" + manifest.apiRange + "' does not include host API " + hostApiTexto;
+    }
+    return {};
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc < 2) {
-        std::cerr << "Usage: shiplua_manifest_validator <manifest|folder|package.zip|package.shipmod> [...]\n";
+    std::string hostApiTexto(ShipLua::Generated::kApiVersion);
+    std::vector<std::filesystem::path> entradas;
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "--host-api") {
+            if (i + 1 >= argc) {
+                std::cerr << "Usage: --host-api needs a version (x.y.z)\n";
+                return 2;
+            }
+            hostApiTexto = argv[++i];
+            continue;
+        }
+        entradas.emplace_back(arg);
+    }
+    if (entradas.empty()) {
+        std::cerr << "Usage: shiplua_manifest_validator [--host-api x.y.z] "
+                     "<manifest|folder|package.zip|package.shipmod> [...]\n"
+                     "  --host-api: host ShipLua API to check 'api' against (default: this build, "
+                  << ShipLua::Generated::kApiVersion << ")\n";
+        return 2;
+    }
+    const auto hostApi = ShipLua::SemVersion::Parse(hostApiTexto);
+    if (!hostApi.isOk()) {
+        std::cerr << "Usage: --host-api '" << hostApiTexto << "' is not a version (x.y.z)\n";
         return 2;
     }
 
     bool todosValidos = true;
-    for (int i = 1; i < argc; ++i) {
-        const std::filesystem::path entrada(argv[i]);
+    for (const auto& entrada : entradas) {
         auto resultado = ValidarEntrada(entrada);
         if (resultado.isOk()) {
+            const auto api = ApiIncompativel(*resultado.value, *hostApi.value, hostApiTexto);
+            if (!api.empty()) {
+                todosValidos = false;
+                std::cerr << "Invalid: " << entrada.string() << " — " << api << '\n';
+                continue;
+            }
+            const auto engine = ShipLua::ResolveEngineMode(*resultado.value);
             std::cout << "Valid: " << entrada.string() << " — id=" << resultado.value->id
-                      << ", version=" << resultado.value->version << '\n';
+                      << ", version=" << resultado.value->version << ", engine="
+                      << (engine.mode == ShipLua::EngineMode::Extended ? "extended" : "upstream") << '\n';
+            for (const auto& aviso : resultado.value->warnings) {
+                std::cout << "Warning: " << entrada.string() << " — " << aviso << '\n';
+            }
+            if (engine.legacyDefault) {
+                std::cout << "Warning: " << entrada.string()
+                          << " — no 'engine' key and api below 1.0: the host turns on the extended engine "
+                             "for compatibility; declare engine = \"upstream\" or \"extended\"\n";
+            }
         } else {
             todosValidos = false;
             std::cerr << "Invalid: " << entrada.string() << " — "

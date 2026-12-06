@@ -45,6 +45,77 @@ SEMVER = re.compile(
 SLUG = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 GAMES = {"oot", "mm"}
 MANIFEST_REQUIRED_FIELDS = ("id", "name", "version", "api", "entrypoint")
+# SDK v1 (D1/D17/D18): engine is a top-level key with one of these values.
+ENGINE_VALUES = ("upstream", "extended")
+VERSION_MAJOR = re.compile(r"^v?(\d+)")
+
+
+def api_requires_v1(api: object) -> bool:
+    """Mirrors the core's VersionRange::RequiresAtLeast("1.0.0-0") (SDK v1 D17).
+
+    True when a ``=``, ``>`` or ``>=`` comparator names a version with major >= 1;
+    ``>=1.0.0-alpha.N`` therefore counts as 1.0, like the core after NEI-PIN2.
+    """
+    if not isinstance(api, str):
+        return False
+    for token in api.split():
+        if token.startswith(("<", "<=")):
+            continue
+        version = token.lstrip(">=")
+        match = VERSION_MAJOR.match(version)
+        if match and int(match.group(1)) >= 1:
+            return True
+    return False
+
+
+def nested_engine_table(data: dict, path: str = "") -> str:
+    """Dotted name of the first table below the top level, at any depth (arrays of
+    tables and inline tables included), that holds an ``engine`` key; "" if none.
+
+    Same walk as the core's ``FindNestedEngine`` (ManifestParser.cpp, SDK v1 D17/D22 N1):
+    keys in sorted order, a table before its subtables.
+    """
+    for key in sorted(data):
+        value = data[key]
+        name = f"{path}.{key}" if path else key
+        for table in value if isinstance(value, list) else [value]:
+            if not isinstance(table, dict):
+                continue
+            if "engine" in table:
+                return name
+            found = nested_engine_table(table, name)
+            if found:
+                return found
+    return ""
+
+
+def check_engine(data: dict) -> list[tuple[str, str, str]]:
+    """Checks the SDK v1 engine key: its value and that it is a top-level key.
+
+    In TOML a key written after a ``[table]`` header belongs to that table, so an
+    ``engine`` placed there would be ignored and the mod would silently get the
+    default engine. That is refused (D17), as is any value other than the two
+    documented ones (D1).
+    """
+    checks: list[tuple[str, str, str]] = []
+    section = nested_engine_table(data)
+    if section:
+        checks.append(("falha", "Engine",
+                       f"'engine' is inside [{section}]; move engine = \"...\" above the first [table] "
+                       "header so it is a top-level key"))
+    if "engine" in data:
+        engine = data["engine"]
+        if not isinstance(engine, str) or engine not in ENGINE_VALUES:
+            checks.append(("falha", "Engine", "invalid field 'engine': must be \"upstream\" or \"extended\""))
+        else:
+            checks.append(("ok", "Engine", f"engine = \"{engine}\""))
+    elif api_requires_v1(data.get("api")):
+        checks.append(("ok", "Engine", "no engine key; api requires 1.0, so the mod resolves to \"upstream\""))
+    else:
+        checks.append(("aviso", "Engine",
+                       "legacy api without engine: the host resolves it to \"extended\"; declare "
+                       "engine = \"upstream\" unless the mod needs the extended engine"))
+    return checks
 
 # ---------------------------------------------------------------------------
 # Descoberta de ferramentas compiladas do repositório
@@ -224,6 +295,7 @@ def _validate_manifest_data(data: object, origem: str) -> list[str]:
     if games is not None:
         if not isinstance(games, list) or any(g not in GAMES for g in games):
             errors.append(f"{origem}: field 'games' must list only 'oot' and/or 'mm'")
+    errors.extend(f"{origem}: {detail}" for status, _, detail in check_engine(data) if status == "falha")
     return errors
 
 
@@ -645,13 +717,13 @@ def check_native_mod(path: Path, host_sha256: str | None = None) -> list[tuple[s
     if data is None:
         return [("falha", "Manifest", error)]
     mod_id = data.get("id", "?")
+    checks: list[tuple[str, str, str]] = check_engine(data)
     provider = data.get("provider")
     if provider is None:
-        return [("ok", "Provider", f"{mod_id}: no [provider] (Lua mod, nothing to check)")]
+        return checks + [("ok", "Provider", f"{mod_id}: no [provider] (Lua mod, nothing to check)")]
     if not isinstance(provider, dict):
-        return [("falha", "Provider", "[provider] must be a table")]
+        return checks + [("falha", "Provider", "[provider] must be a table")]
 
-    checks: list[tuple[str, str, str]] = []
     kind = data.get("kind", "mod")
     phase = data.get("load_phase", "runtime")
     abi = provider.get("abi_version")
@@ -688,18 +760,55 @@ def check_native_mod(path: Path, host_sha256: str | None = None) -> list[tuple[s
                            "host listed" if listed else "host not listed: escape hatch stays UNSUPPORTED"))
         else:
             checks.append(("ok", "Fingerprints", f"{len(fingerprints)} host(s); use --host to check"))
+        if valid:
+            # SDK v1 D13/D7: internal escape hatch, deprecated for published mods.
+            checks.append(("aviso", "Deprecated",
+                           "provider.host_fingerprints is deprecated: the package only works on one soh.exe build; "
+                           "use internal_access + host_layout_id (+ patch_pins for patches)"))
     elif abi == "1.3" and kind == "core_extension":
         checks.append(("aviso", "Fingerprints", "ABI 1.3 without host_fingerprints: resolve/detour stay UNSUPPORTED"))
     if layout is not None:
         if not isinstance(layout, str) or not SHA256_HEX.match(layout):
             checks.append(("falha", "Layout", "host_layout_id needs the 64-digit hex layout id"))
-        elif kind != "core_extension" or abi != "1.4":
-            checks.append(("falha", "Layout", "host_layout_id requires a core_extension with ABI 1.4"))
+        elif abi != "1.4":
+            # SDK v1 D15: any native provider with ABI 1.4 may declare it (mod or core_extension).
+            checks.append(("falha", "Layout", "host_layout_id requires provider ABI 1.4"))
         else:
-            checks.append(("ok", "Layout", "public symbols resolve on hosts built with this layout id"))
+            checks.append(("ok", "Layout", "the loader disables the mod on a host with another layout id"))
     elif abi == "1.4" and kind == "core_extension" and fingerprints is None:
         checks.append(("aviso", "Layout",
                        "ABI 1.4 without host_layout_id or host_fingerprints: resolve/detour stay UNSUPPORTED"))
+    # SDK v1 D13 (internal level): the NEI keys. Same rules as the core parser from NEI-PIN2.
+    internal = provider.get("internal_access")
+    pins = provider.get("patch_pins")
+    pins_sha = provider.get("patch_pins_sha256")
+    if internal is not None:
+        if not isinstance(internal, str) or not internal:
+            checks.append(("falha", "Internal", "internal_access must be a nonempty string"))
+        elif kind != "core_extension" or phase != "pre_game" or abi != "1.4":
+            checks.append(("falha", "Internal", "internal_access requires a pre_game core_extension with ABI 1.4"))
+        elif layout is None:
+            checks.append(("falha", "Internal", "internal_access requires host_layout_id"))
+        else:
+            checks.append(("ok", "Internal", f"internal_access = \"{internal}\" (internal level, no SemVer guarantee)"))
+    if pins is not None or pins_sha is not None:
+        if internal is None:
+            checks.append(("falha", "Pins", "patch_pins requires internal_access"))
+        elif pins is None or pins_sha is None:
+            checks.append(("falha", "Pins", "patch_pins and patch_pins_sha256 go together"))
+        elif not isinstance(pins_sha, str) or not SHA256_HEX.match(pins_sha):
+            checks.append(("falha", "Pins", "patch_pins_sha256 needs a 64-digit hex SHA-256"))
+        elif not isinstance(pins, str) or not _safe_relative(pins):
+            checks.append(("falha", "Pins", "patch_pins must be a relative path inside the mod"))
+        else:
+            import hashlib
+            content = reader(pins.replace("\\", "/"))
+            if content is None:
+                checks.append(("falha", "Pins", f"{pins} does not exist in the mod"))
+            elif hashlib.sha256(content).hexdigest() != pins_sha.lower():
+                checks.append(("falha", "Pins", f"{pins} does not match patch_pins_sha256"))
+            else:
+                checks.append(("ok", "Pins", f"{pins} matches patch_pins_sha256"))
 
     library = provider.get("win64")
     if not isinstance(library, str) or not library:

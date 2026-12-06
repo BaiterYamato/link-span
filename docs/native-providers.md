@@ -203,7 +203,7 @@ Detours remain restricted to core extensions with ABI 1.3 or 1.4, the executable
 
 DLL/SO constructors and `DllMain` execute when the library is mapped, before `ShipNative_Query` and ABI validation. Transitive library dependencies are also trusted code. Native providers inherit the process's OS access; there is no process sandbox or isolation against memory errors, loops or crashes. The policy does not prevent a local process from replacing a file between approval and loading.
 
-The loader requires library paths to remain within the mod and rejects traversal and links/reparse points. Windows uses local/system DLL lookup; POSIX uses `RTLD_LOCAL`. These reduce loading mistakes; they are not malicious-code containment. Do not promise hot reload with live references or arbitrary engine transformation from the generic ABI.
+The loader requires library paths to remain within the mod and rejects traversal and links/reparse points in the mod directory and below it. Folders above the mod directory may be junctions or links (for example, a game folder on another drive); containment is checked on canonical paths. Windows uses local/system DLL lookup; POSIX uses `RTLD_LOCAL`. These reduce loading mistakes; they are not malicious-code containment. Do not promise hot reload with live references or arbitrary engine transformation from the generic ABI.
 
 ## OoT randomizer item queries
 

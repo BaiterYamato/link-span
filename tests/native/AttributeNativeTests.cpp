@@ -27,7 +27,7 @@ void MakeMod(const fs::path& dir, const fs::path& library, const std::string& id
     fs::create_directories(dir / "provider");
     fs::copy_file(library, dir / "provider/module.bin", fs::copy_options::overwrite_existing);
     std::ofstream(dir / "manifest.toml") <<
-        "id='" << id << "'\nname='Atributos nativos'\nversion='1.0.0'\napi='>=0.5 <1.0'\n"
+        "id='" << id << "'\nname='Atributos nativos'\nversion='1.0.0'\napi='>=1.0.0 <2.0.0'\n"
         "entrypoint='main.lua'\ngames=['oot','mm']\n"
         "[provider]\nabi_version='1.4'\nwin64='provider/module.bin'\n"
         "linux64='provider/module.bin'\nmacos='provider/module.bin'\n";

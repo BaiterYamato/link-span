@@ -1,7 +1,7 @@
 id = "fixture.require_demo"
 name = "Módulos Lua"
 version = "0.1.0"
-api = ">=0.5 <0.6"
+api = ">=1.0.0 <2.0.0"
 entrypoint = "main.lua"
 description = "Fixture de módulos locais e ciclos de require."
 authors = ["BaiterYamato"]

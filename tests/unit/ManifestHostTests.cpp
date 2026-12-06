@@ -193,6 +193,74 @@ actors = 257
     Check(!badLimit.isOk(), "actor limit above the public maximum should fail");
 }
 
+// SDK v1 D1: chave engine e padrão pela faixa de api.
+void TestEngineKey() {
+    auto parse = [](const std::string& api, const std::string& extra) {
+        return ShipLua::ParseManifestString("id = \"engine.mod\"\nname = \"Engine\"\nversion = \"1.0.0\"\napi = \"" +
+                                                api + "\"\nentrypoint = \"main.lua\"\n" + extra,
+                                            "engine.toml");
+    };
+    struct Case {
+        const char* api;
+        const char* extra;
+        ShipLua::EngineMode mode;
+        bool legacy;
+        const char* label;
+    };
+    const Case cases[] = {
+        { ">=0.5.0 <0.6.0", "", ShipLua::EngineMode::Extended, true, "legacy api without engine" },
+        { ">=1.0 <2.0", "", ShipLua::EngineMode::Upstream, false, "api >= 1.0 without engine" },
+        { "=1.0.0", "", ShipLua::EngineMode::Upstream, false, "api pinned to 1.0.0 without engine" },
+        { ">=0.5 <2.0", "", ShipLua::EngineMode::Extended, true, "range starting below 1.0 is legacy" },
+        { ">=0.5.0 <0.6.0", "engine = \"upstream\"\n", ShipLua::EngineMode::Upstream, false,
+          "explicit upstream on legacy api" },
+        { ">=0.5.0 <0.6.0", "engine = \"extended\"\n", ShipLua::EngineMode::Extended, false,
+          "explicit extended on legacy api" },
+        { ">=1.0 <2.0", "engine = \"upstream\"\n", ShipLua::EngineMode::Upstream, false,
+          "explicit upstream on api 1.0" },
+        { ">=1.0 <2.0", "engine = \"extended\"\n", ShipLua::EngineMode::Extended, false,
+          "explicit extended on api 1.0" },
+    };
+    for (const auto& c : cases) {
+        const auto result = parse(c.api, c.extra);
+        Check(result.isOk(), std::string("engine case should parse: ") + c.label);
+        if (!result.isOk()) continue;
+        Check(result.value->engine.has_value() == (c.extra[0] != '\0'),
+              std::string("engine presence is kept as declared: ") + c.label);
+        const auto resolved = ShipLua::ResolveEngineMode(*result.value);
+        Check(resolved.mode == c.mode && resolved.legacyDefault == c.legacy,
+              std::string("engine resolution: ") + c.label);
+    }
+
+    for (const char* invalid : { "engine = \"turbo\"\n", "engine = \"Extended\"\n", "engine = \"\"\n",
+                                 "engine = 1\n", "engine = true\n", "engine = [\"extended\"]\n" }) {
+        const auto result = parse(">=0.5.0 <0.6.0", invalid);
+        Check(!result.isOk() && result.code == ShipLua::ErrorCode::InvalidArgument &&
+                  result.message.find("invalid field 'engine'") != std::string::npos &&
+                  result.message.find("\"upstream\" or \"extended\"") != std::string::npos,
+              std::string("invalid engine is refused with a clear error: ") + invalid);
+    }
+
+    // Manifesto montado em código (sem parser), com faixa inválida: conta como legado.
+    auto manual = MakeManifest("engine.manual");
+    manual.apiRange = "not a range";
+    const auto manualResolved = ShipLua::ResolveEngineMode(manual);
+    Check(manualResolved.mode == ShipLua::EngineMode::Extended && manualResolved.legacyDefault,
+          "unparseable api range falls back to legacy");
+
+    ShipLua::ModLoadReport report;
+    Check(ShipLua::CountExtendedEngineMods(report) == 0, "no mods: upstream engine");
+    report.loadedIds = { "a.v1", "b.up" };
+    report.engines["a.v1"] = { ShipLua::EngineMode::Upstream, false };
+    report.engines["b.up"] = { ShipLua::EngineMode::Upstream, false };
+    report.engines["tool.not_loaded"] = { ShipLua::EngineMode::Extended, false };
+    Check(ShipLua::CountExtendedEngineMods(report) == 0,
+          "only upstream mods loaded (ids outside loadedIds do not count)");
+    report.loadedIds.push_back("c.ext");
+    report.engines["c.ext"] = { ShipLua::EngineMode::Extended, true };
+    Check(ShipLua::CountExtendedEngineMods(report) == 1, "one extended mod turns the extended engine on");
+}
+
 void TestIsolatedHostLifecycle() {
     ShipLua::ModHost host;
     auto first = host.LoadModFromManifestAndSource(MakeManifest("mod.first"), "shared = 42");
@@ -230,12 +298,12 @@ void TestRequiredResourcePreflight() {
     };
     ShipLua::ModHost host(context);
     auto present = MakeManifest("mod.present");
-    present.apiRange = ">=0.5 <1.0";
+    present.apiRange = ">=1.0.0 <2.0.0";
     present.resourcesRequired = {"objects/example/gPresentDL"};
     Check(host.LoadModFromManifestAndSource(present, "return true").isOk(),
           "mod with available resource should load");
     auto missing = MakeManifest("mod.missing");
-    missing.apiRange = ">=0.5 <1.0";
+    missing.apiRange = ">=1.0.0 <2.0.0";
     missing.resourcesRequired = {"objects/example/gMissingDL"};
     const auto rejected = host.LoadModFromManifestAndSource(missing, "error('must not run')");
     Check(!rejected.isOk() && rejected.message.find("gMissingDL") != std::string::npos,
@@ -302,6 +370,7 @@ int main() {
     TestCompleteManifest();
     TestRequiresBothGamesField();
     TestManifestErrors();
+    TestEngineKey();
     TestIsolatedHostLifecycle();
     TestRequiredResourcePreflight();
     TestDirectoryLoad();
