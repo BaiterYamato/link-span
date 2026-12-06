@@ -24,6 +24,7 @@ PLAYTEST = {"pending": "pending", "passed": "done", "failed": "failed"}
 SHA = re.compile(r"^[0-9a-f]{64}$")
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 PROTECTED = {".z64", ".n64", ".v64", ".rom", ".sav", ".sra", ".fla", ".eep", ".dmp"}
+SAVE_COMPAT_FIXTURE = re.compile(r"^(?:host/)?soh/native-sdk/tests/save-compat/[^/]+\.sav$")
 ROM_MAGICS = {b"\x80\x37\x12\x40", b"\x37\x80\x40\x12", b"\x12\x40\x37\x80"}
 
 
@@ -54,11 +55,22 @@ def safe_name(name):
     return name
 
 
+def is_save_compat_json_fixture(name, data):
+    if not SAVE_COMPAT_FIXTURE.fullmatch(name):
+        return False
+    try:
+        parsed = json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    return isinstance(parsed, dict)
+
+
 def safe_payload(name, data):
     safe_name(name)
     parts = PurePosixPath(name).parts
     base = parts[-1].lower()
-    require(PurePosixPath(base).suffix not in PROTECTED and base not in {"oot.o2r", "mm.o2r"},
+    protected_ext = PurePosixPath(base).suffix in PROTECTED and not is_save_compat_json_fixture(name, data)
+    require(not protected_ext and base not in {"oot.o2r", "mm.o2r"},
             f"Conteúdo protegido: {name}")
     require(not any(p.lower() in {".git", "dumps"} for p in parts), f"Diretório proibido: {name}")
     require(not base.startswith(".env") and base not in {"id_rsa", "id_ed25519"}, f"Arquivo privado: {name}")
@@ -106,6 +118,11 @@ def read_definition(path):
         require(native["name"] not in names, "Demo duplicado")
         names.add(native["name"])
         require(safe_name(native["project"]).startswith(("oot-native/", "lua/")), "Projeto fora dos exemplos")
+    excluded_lua = definition.get("excluded_lua_providers")
+    if excluded_lua is not None:
+        require(isinstance(excluded_lua, list) and all(isinstance(i, str) and i and i.strip() == i for i in excluded_lua),
+                "Lista excluded_lua_providers inválida")
+        require(len(set(excluded_lua)) == len(excluded_lua), "Provider Lua excluído duplicado")
     notes = definition.get("notes")
     if notes is not None:
         require("/" not in safe_name(notes["file"]) and notes["file"].endswith(".md"), "Notas precisam ser um .md ao lado da ficha")
@@ -238,6 +255,7 @@ def examples_archive(definition, files, inputs, native_directory):
             continue
         entries[f"release-mods/{artifact['file']}"] = inputs[artifact["file"]]
         catalog.append({"name": artifact["file"], "kind": "release", "sha256": artifact["sha256"]})
+    excluded_lua = set(definition.get("excluded_lua_providers", []))
     for name in sorted(files):
         if not re.fullmatch(r"lua/[^/]+/manifest.toml", name):
             continue
@@ -245,6 +263,8 @@ def examples_archive(definition, files, inputs, native_directory):
         payload = {n[len(prefix):]: d for n, d in files.items() if n.startswith(prefix)}
         original = tomllib.loads(files[name].decode("utf-8-sig"))
         if original.get("provider", {}).get("win64"):
+            if original["id"] in excluded_lua:
+                continue
             require(any(n["id"] == original["id"] for n in definition["native_examples"]), "Provider Lua sem build declarado")
             continue
         packed = deterministic_zip(payload)
@@ -273,7 +293,7 @@ def examples_archive(definition, files, inputs, native_directory):
     entries["README.txt"] = (
         "Link-Span — mods and examples\n\n"
         "Install only the mods you want, as listed in CATALOG.json. Do not copy this whole ZIP into mods/.\n"
-        "release-mods/: the release candidate's packages, including NEI, DMR, Mic Ocarina and Unbound.\n"
+        "release-mods/: the release's validated mod packages listed in CATALOG.json.\n"
         "lua-oot/: Lua examples that declare OoT support; they need the capabilities listed in the catalog.\n"
         "lua-mm/: MM-only examples; outside the gameplay validation of the OoT candidate.\n"
         "native-oot/: demos built against this candidate's SDK; install them one at a time.\n"
@@ -307,7 +327,11 @@ def release_body(definition, notes=""):
         "the game closed, extract the overlay into the game root. Pick the mods you want from the examples ZIP and put "
         "the packages into mods/ without extracting them. The SDK and the Source are for development. See README.txt "
         "and CATALOG.json inside the ZIP.\n")
-    return (f"Release candidate of Link-Span for Shipwright {definition['host']['version']}.\n\n"
+    prerelease = definition.get("publication_target", {}).get("prerelease", True)
+    opening = (f"Link-Span release for Shipwright {definition['host']['version']}."
+               if prerelease is False
+               else f"Release candidate of Link-Span for Shipwright {definition['host']['version']}.")
+    return (f"{opening}\n\n"
             f"## Download\n\n{button('overlay')} {button('sdk')}\n\n{button('examples')} {button('source')}\n\n"
             f"{install}\n"
             "## Verification\n\nHashes: SHA256SUMS.txt. Provenance: release-lock.json. Test summary: RESUMO.txt (the "
