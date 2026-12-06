@@ -1,0 +1,157 @@
+{
+  "schema_version": 1,
+  "tag": "sdk-v1.0.0",
+  "title": "Link-Span OoT SDK 1.0.0",
+  "repository": "BaiterYamato/link-span",
+  "api_version": "1.0.0",
+  "sources": {
+    "core": {
+      "repository": "BaiterYamato/link-span",
+      "commit": "7c011df847564dc594f984c69ad6e2e2657a686f"
+    },
+    "host": {
+      "repository": "BaiterYamato/Shipwright",
+      "commit": "4b01102e017397a95396fa1060d94ad929b579f1"
+    },
+    "examples": {
+      "repository": "BaiterYamato/link-span-examples",
+      "commit": "4a89e857cb429a4ca458112a59d4cc7c15403672"
+    }
+  },
+  "host": {
+    "version": "9.3.0",
+    "upstream_commit": "ecd889c2019b87e78b0a3d942a6a3fe98b7efaed",
+    "layout": "25059b7ca99130c28e83f99f08db451a752ecee3d5a5bf0e2341b9ca18dc2ae1",
+    "executable_sha256": "05b069cc707ade7f8c523e3b155158a1c0862083a9379b9a7b58df6e47ebd74b"
+  },
+  "downloads": {
+    "overlay": {
+      "label": "OoT Overlay — Windows",
+      "file": "LinkSpan-Shipwright-9.3.0-Upstream-ecd889c20-layout-25059b7c-Win64-overlay.zip"
+    },
+    "sdk": {
+      "label": "OoT SDK",
+      "file": "LinkSpan-OoT-SDK-sdk-v1.0.0-layout-25059b7c-Win64.zip"
+    },
+    "examples": {
+      "label": "Mod Examples — ZIP",
+      "file": "LinkSpan-Mod-Examples-sdk-v1.0.0-Win64.zip"
+    },
+    "source": {
+      "label": "Source",
+      "file": "LinkSpan-Source-sdk-v1.0.0.zip"
+    }
+  },
+  "inputs": [
+    {
+      "role": "mod",
+      "file": "Detached-Leaves-0.2.0-sdkv1-api1-layout-25059b7c.shipmod",
+      "sha256": "538a16b2299832cd6380686413a2ab4d639a234ab8a9460165ec8a721d21dafe"
+    },
+    {
+      "role": "mod",
+      "file": "Fairy-Light-Color-0.2.1-layout-25059b7c.shipmod",
+      "sha256": "1f351c76aac870290d010ade1675a5edd1208de29c61655c650dc2c52b49aca5"
+    },
+    {
+      "role": "mod",
+      "file": "Fly-Camera-0.1.0-sdkv1-api1.shipmod",
+      "sha256": "116e7e2a061e97716667c54691ec2c90961236ea2017fefc2c096776dde0d400"
+    },
+    {
+      "role": "mod",
+      "file": "FogreMaster-0.33.8-sdkv1-api1-layout-25059b7c.shipmod",
+      "sha256": "4c14916de9e7527615d31a883040a07899661950f36b4bd18924d6252e50edcf"
+    },
+    {
+      "role": "mod",
+      "file": "Hat-Physics-0.2.0-sdkv1-api1-layout-25059b7c.shipmod",
+      "sha256": "cab5a4a739d522924e097615aabcc9a3af6f8ee20a0476db57dc9f3400b13a0f"
+    },
+    {
+      "role": "mod",
+      "file": "Hyrule-Field-Dynamic-Vegetation-0.9.12-phase-v-sdkv1-api1-layout-25059b7c.shipmod",
+      "sha256": "5750f7db60ec99b753cd10488dcda8b1722edd47c056ec85382bc62e6cbd15f5"
+    },
+    {
+      "role": "mod",
+      "file": "Impact-Decals-0.2.0-sdkv1-api1-layout-25059b7c.shipmod",
+      "sha256": "6d0b5d1989a7f40377bcd00d5292824349155670f7423c681c53cdbb3f7750ba"
+    },
+    {
+      "role": "mod",
+      "file": "LabPBR-Kokiri-Pilot-0.1.0-sdkv1-api1-layout-25059b7c.shipmod",
+      "sha256": "05f414067d94cdfc19741b6b3ba1cb6f87fc3dfa8c9403e81ea1ee0fbf92cb2b"
+    },
+    {
+      "role": "mod",
+      "file": "LinkSpan-NEI-0.3.26-layout-25059b7c.shipmod",
+      "sha256": "5a4d70a1508f1755f745be96ac082a4e2b5d379ffdbfdef4101d84ab36e39a7e"
+    },
+    {
+      "role": "sdk",
+      "file": "LinkSpan-OoT-SDK-sdk-v1.0.0-layout-25059b7c-Win64.zip",
+      "sha256": "2913cf0f03fe3c3862611e2883095d74eb4b9533d5939d8f86068c3d778739d7"
+    },
+    {
+      "role": "overlay",
+      "file": "LinkSpan-Shipwright-9.3.0-Upstream-ecd889c20-layout-25059b7c-Win64-overlay.zip",
+      "sha256": "dc31a0eb6fc5d00118ba1e3b09cb9017d3c4942aa78972726cdb7ee5473e2a18"
+    },
+    {
+      "role": "mod",
+      "file": "Persistent-Debris-0.2.0-sdkv1-api1-layout-25059b7c.shipmod",
+      "sha256": "dfdf27130289f21ff00f924e5efc89ec31ad9b94445e5f74b6b0d37a513f1d30"
+    },
+    {
+      "role": "mod",
+      "file": "Policroma-0.9.0-sdkv1-api1-layout-25059b7c.shipmod",
+      "sha256": "3d585b7419b84fa84e2e1decf5134c701496ba145c8d07c1e52856aff7a9dd8b"
+    },
+    {
+      "role": "mod",
+      "file": "Shaderpack-Examples-0.1.0-sdkv1-api1-layout-25059b7c.shipmod",
+      "sha256": "9befc7b665b1d33b087787381892f63423fbe775d239c7f80b8e1a1595626b1d"
+    },
+    {
+      "role": "mod",
+      "file": "Water-Ripple-0.2.0-sdkv1-api1-layout-25059b7c.shipmod",
+      "sha256": "146d522a14cb364987cc99f253f7ef3108f0c303b2180e801c9098b742245c85"
+    },
+    {
+      "role": "mod",
+      "file": "World-Weather-0.2.0-sdkv1-api1-layout-25059b7c.shipmod",
+      "sha256": "5c0573b029e1b7fae91979ecf549d6040386a24af11dfd9162d2bced8a10a3aa"
+    }
+  ],
+  "native_examples": [],
+  "excluded_lua_providers": [
+    "example.native_dash"
+  ],
+  "evidence": {
+    "file": "RELATORIO.md",
+    "sha256": "67c5f8fc2e35712313d59860a79d4360129cc0deebefd3fd5dc9fa1db9154d0d"
+  },
+  "notes": {
+    "file": "NOTES.md",
+    "sha256": "79da7b2b44f287ae633c304cf507f003bfff6587613e5ad6c84c0060d4cd96ab"
+  },
+  "validation": {
+    "date": "2026-12-06",
+    "host_ctest": {
+      "passed": 114,
+      "total": 114
+    },
+    "ab_compare": "10+10 no-mods vs Shipwright 9.3.0: EXIT=0",
+    "fresh_install": "0 mods and 14 mods: passed",
+    "rc10_upgrade": "clean rejection of RC10 packages without save corruption: passed",
+    "physical_playtest": "pending",
+    "additional_examples_gameplay": "not_claimed"
+  },
+  "publication_target": {
+    "repository": "BaiterYamato/link-span",
+    "tag": "sdk-v1.0.0",
+    "prerelease": false,
+    "url": "https://github.com/BaiterYamato/link-span/releases/tag/sdk-v1.0.0"
+  }
+}
