@@ -1,0 +1,15 @@
+id = "linkspan.hyrule_field_dynamic_vegetation"
+name = "Hyrule Field Dynamic Vegetation"
+version = "0.9.12"
+api = ">=1.0.0 <2.0.0"
+# SDK v1 (D18): motor do upstream; o mod não usa limites nem tipos alargados do Unbound.
+engine = "upstream"
+entrypoint = "main.lua"
+games = ["oot"]
+description = "Vegetação de Hyrule Field com gramado mais denso, sombras de contato, vento e dobra interativa."
+
+[provider]
+abi_version = "1.4"
+win64 = "provider/linkspan_grass_phase_v.dll"
+# SDK v1 (D15): converte ponteiros de structs do jogo (linkspan.oot.engine); o host recusa outro layout.
+host_layout_id = "25059b7ca99130c28e83f99f08db451a752ecee3d5a5bf0e2341b9ca18dc2ae1"

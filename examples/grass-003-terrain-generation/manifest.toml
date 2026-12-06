@@ -1,0 +1,11 @@
+id = "linkspan.hyrule_field_dynamic_vegetation"
+name = "Hyrule Field Dynamic Vegetation - GRASS-003"
+version = "0.3.0"
+api = ">=0.5.0 <0.6.0"
+entrypoint = "main.lua"
+games = ["oot"]
+description = "Laboratorio de geracao deterministica, mascara e amostragem de terreno em Hyrule Field."
+
+[provider]
+abi_version = "1.2"
+win64 = "provider/linkspan_grass_003.dll"

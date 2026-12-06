@@ -1,0 +1,25 @@
+name = "linkspan_meadow_blades"
+origin = "original-in-repository"
+double_sided = true
+base_width = 3.3
+height = 15.5
+side_heights = [11.0, 8.0, 6.5]
+side_base_widths = [2.7, 2.4, 2.24]
+wind_root_weight = 0.0
+wind_tip_weight = 1.0
+
+[lod0]
+stride = 1
+main_segments = 3
+side_blades = 3
+
+[lod1]
+stride = 1
+main_segments = 2
+side_blades = 1
+
+[lod2]
+keep_fraction = 0.75
+height = 11.5
+main_segments = 1
+side_blades = 0

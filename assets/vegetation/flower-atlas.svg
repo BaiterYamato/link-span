@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>Link-Span original wildflower source atlas</title>
+  <rect width="256" height="256" fill="none"/>
+  <g transform="translate(128 128)">
+    <ellipse rx="31" ry="74" transform="rotate(0) translate(0 -54)" fill="#f6e16e"/>
+    <ellipse rx="31" ry="74" transform="rotate(72) translate(0 -54)" fill="#f39bb7"/>
+    <ellipse rx="31" ry="74" transform="rotate(144) translate(0 -54)" fill="#b5c5ff"/>
+    <ellipse rx="31" ry="74" transform="rotate(216) translate(0 -54)" fill="#f7eee0"/>
+    <ellipse rx="31" ry="74" transform="rotate(288) translate(0 -54)" fill="#f3b5cf"/>
+    <circle r="32" fill="#f6cd42"/>
+  </g>
+</svg>

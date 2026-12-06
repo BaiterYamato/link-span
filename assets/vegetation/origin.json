@@ -1,0 +1,16 @@
+{
+  "asset_set": "linkspan-hyrule-field-vegetation-v1",
+  "created": "2026-09-20",
+  "author": "Link-Span project",
+  "license": "CC0-1.0",
+  "origin": "original-in-repository",
+  "rom_dependency": false,
+  "derived_from_game_assets": false,
+  "files": [
+    "grass-atlas.svg",
+    "flower-atlas.svg",
+    "grass-blade.mesh.toml",
+    "wildflower.mesh.toml",
+    "material.toml"
+  ]
+}

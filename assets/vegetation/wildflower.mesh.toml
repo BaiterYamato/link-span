@@ -1,0 +1,16 @@
+name = "linkspan_wildflower_cluster"
+origin = "original-in-repository"
+petals = 4
+double_sided = true
+radius = 2.5
+cluster_roll_max = 13
+stem_uses_grass_mesh = true
+
+[lod0]
+petal_triangles = 4
+
+[lod1]
+petal_triangles = 4
+
+[lod2]
+petal_triangles = 0
