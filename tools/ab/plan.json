@@ -1,0 +1,29 @@
+{
+ "_doc": "Roteiro A/B v2 (SDK-V1-ABTOOL). Boot: file select (BootSequence=2) com DebugEnabled=1; o file1.sav sai da copia, o slot 1 vazio recebe um arquivo novo por teclado (create_file_keys: [espera_s, tecla]) e o jogo abre o Map Select (Sram_InitDebugSave, fileNum 0); A no Map Select entra em '1: Hyrule Field'. Cenas: entrance = hex do comando de console (entrance_table.h); scene = sceneNum esperado na linha 'Scene Init' do log (scene_table.h). 'entrance' so e enviado com a cena anterior confirmada no log.",
+ "boot": {
+  "file_num": 0,
+  "clear_save_files": ["file1.sav"],
+  "window_timeout_s": 60,
+  "fileselect_settle_s": 2.0,
+  "create_file_keys": [[0.5, "X"], [3.0, "X"], [4.5, "X"], [1.0, "SPACE"], [1.0, "X"], [3.0, "X"], [1.5, "X"]],
+  "load_timeout_s": 60,
+  "mapselect_settle_s": 2.5,
+  "mapselect_key": "X",
+  "first_scene_timeout_s": 60,
+  "first_scene_settle_s": 3.0
+ },
+ "connect_timeout_s": 120,
+ "transition_timeout_s": 30,
+ "settle_s": 5,
+ "command_gap_s": 0.5,
+ "scenes": [
+  {"id": "01-links-house",      "entrance": "bb",  "scene": 52},
+  {"id": "02-kokiri-forest",    "entrance": "ee",  "scene": 85},
+  {"id": "03-deku-tree",        "entrance": "0",   "scene": 0},
+  {"id": "04-hyrule-field",     "entrance": "cd",  "scene": 81},
+  {"id": "05-kakariko",         "entrance": "db",  "scene": 82},
+  {"id": "06-zoras-domain",     "entrance": "108", "scene": 88},
+  {"id": "07-dmc",              "entrance": "147", "scene": 97},
+  {"id": "08-kokiri-forest-2",  "entrance": "ee",  "scene": 85}
+ ]
+}
